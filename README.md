@@ -4,6 +4,8 @@ An agent skill for frame-accurate video review. Hand your agent a screen recordi
 
 Useful when a bug is visible on only a few frames and "around second 3" is not precise enough.
 
+![Marking a 3-frame glitch in Videoscope](docs/demo.gif)
+
 ## Features
 
 - Exact frame stepping (frames are decoded by ffmpeg, not by browser seeking), including variable frame rate recordings
@@ -16,11 +18,32 @@ Useful when a bug is visible on only a few frames and "around second 3" is not p
 ## Requirements
 
 - Node.js 18+
-- `ffmpeg` and `ffprobe` on PATH (`brew install ffmpeg`), or `VIDEOSCOPE_FFMPEG` / `VIDEOSCOPE_FFPROBE` pointing at them
+- ffmpeg 5.1+ with `ffmpeg` and `ffprobe` on PATH, or `VIDEOSCOPE_FFMPEG` / `VIDEOSCOPE_FFPROBE` pointing at them
+
+| OS | Install ffmpeg |
+| --- | --- |
+| macOS | `brew install ffmpeg` |
+| Windows | `winget install ffmpeg` |
+| Debian / Ubuntu | `sudo apt install ffmpeg` |
+| Fedora | `sudo dnf install ffmpeg` (RPM Fusion) |
 
 ## Install
 
-Copy or symlink `skills/videoscope` into your agent's skills directory:
+**Claude Code** (plugin marketplace):
+
+```
+/plugin install videoscope --marketplace adamgrzybowski/Videoscope
+```
+
+On older Claude Code versions, run `/plugin marketplace add adamgrzybowski/Videoscope` first, then `/plugin install videoscope@videoscope`.
+
+**Other agents** (Codex, Cursor, and others that read `SKILL.md` skills):
+
+```bash
+npx skills add adamgrzybowski/Videoscope
+```
+
+**Manually:** copy or symlink `skills/videoscope` into your agent's skills directory:
 
 ```bash
 ln -s "$PWD/skills/videoscope" ~/.claude/skills/videoscope
@@ -55,4 +78,23 @@ node skills/videoscope/scripts/videoscope.mjs wait <session> [--timeout SECONDS]
 node skills/videoscope/scripts/videoscope.mjs stop <session>
 ```
 
-Sessions live in `$TMPDIR/videoscope/<session>` (override with `VIDEOSCOPE_HOME`). The server binds to 127.0.0.1 and exits after the review is finished, cancelled, or left idle for 6 hours. Each `wait` call prints the next part of the review that has not been printed yet.
+Sessions live in `$TMPDIR/videoscope/<session>` (override with `VIDEOSCOPE_HOME`). The server exits after the review is finished, cancelled, or left idle for 6 hours. Each `wait` call prints the next part of the review that has not been printed yet.
+
+## Security
+
+- The server binds to 127.0.0.1 by default and is reachable only from your machine.
+- Every review URL contains a random token. Requests without it get a 404, so other web pages and other local users cannot read the video or send comments to your agent.
+- The server also rejects requests with a foreign `Host` or `Origin` header and POSTs that are not JSON, which blocks DNS rebinding and cross-site form posts.
+- `--host 0.0.0.0` exposes the review to your network over plain HTTP. Anyone who gets the URL can open the video and send comments, which reach your agent as instructions. Use it only on networks you trust.
+
+## Development
+
+```bash
+node --test tests/smoke.test.mjs
+```
+
+The smoke test needs ffmpeg. CI runs it on Linux, macOS and Windows.
+
+## License
+
+MIT

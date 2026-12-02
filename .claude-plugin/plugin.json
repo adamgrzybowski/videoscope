@@ -1,0 +1,10 @@
+{
+  "name": "videoscope",
+  "version": "1.0.0",
+  "description": "Frame-accurate video review for agents: mark exact frames or ranges in a local web UI and send them back as full-resolution PNGs.",
+  "author": { "name": "Adam Grzybowski" },
+  "homepage": "https://github.com/adamgrzybowski/Videoscope",
+  "repository": "https://github.com/adamgrzybowski/Videoscope",
+  "license": "MIT",
+  "keywords": ["video", "screen-recording", "review", "frames", "ffmpeg"]
+}

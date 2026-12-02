@@ -18,6 +18,12 @@ const PNG_PREFIX = 'data:image/png;base64,';
 const IDLE_LIMIT_MS = 6 * 60 * 60 * 1000;
 const BROWSER_CODECS = new Set(['h264', 'hevc', 'vp8', 'vp9', 'av1']);
 const BROWSER_EXTS = new Set(['.mp4', '.m4v', '.mov', '.webm']);
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
+const INSTALL_FFMPEG = {
+  darwin: 'brew install ffmpeg',
+  win32: 'winget install ffmpeg',
+  linux: 'sudo apt install ffmpeg (Debian/Ubuntu) or sudo dnf install ffmpeg (Fedora)',
+}[process.platform] || 'see https://ffmpeg.org/download.html';
 
 function run(cmd, args) {
   return new Promise((resolve) => {
@@ -25,7 +31,7 @@ function run(cmd, args) {
     let stderr = '';
     let child;
     try {
-      child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+      child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     } catch (error) {
       resolve({ code: -1, stdout, stderr: String(error) });
       return;
@@ -132,9 +138,11 @@ async function cmdStart(args) {
   const video = path.resolve(rest[0]);
   if (!fs.existsSync(video) || !fs.statSync(video).isFile()) fail(`Video file not found: ${video}`);
 
+  if (!Number.isInteger(opts.port) || opts.port < 0 || opts.port > 65535) fail(`Invalid port: ${opts.port}`);
+
   for (const [bin, env] of [[FFMPEG, 'VIDEOSCOPE_FFMPEG'], [FFPROBE, 'VIDEOSCOPE_FFPROBE']]) {
     const r = await run(bin, ['-version']);
-    if (r.code !== 0) fail(`${bin} is not available. Install ffmpeg (e.g. "brew install ffmpeg") or set ${env} to its path.`);
+    if (r.code !== 0) fail(`${bin} was not found. Install ffmpeg 5.1 or newer (${INSTALL_FFMPEG}) and run this again, or set ${env} to the full path of ${path.basename(bin)}.`);
   }
 
   let info;
@@ -147,11 +155,12 @@ async function cmdStart(args) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
   const id = `${stamp}-${crypto.randomBytes(3).toString('hex')}`;
   const dir = sessionDir(id);
-  await fsp.mkdir(dir, { recursive: true });
-  await fsp.writeFile(path.join(dir, 'meta.json'), JSON.stringify({ id, video, name: path.basename(video), ...info, ...opts }));
+  await fsp.mkdir(dir, { recursive: true, mode: 0o700 });
+  const token = crypto.randomBytes(16).toString('hex');
+  await fsp.writeFile(path.join(dir, 'meta.json'), JSON.stringify({ id, token, video, name: path.basename(video), ...info, ...opts }), { mode: 0o600 });
 
   const log = fs.openSync(path.join(dir, 'server.log'), 'a');
-  const child = spawn(process.execPath, [SCRIPT, 'serve', id], { detached: true, stdio: ['ignore', log, log] });
+  const child = spawn(process.execPath, [SCRIPT, 'serve', id], { detached: true, stdio: ['ignore', log, log], windowsHide: true });
   child.unref();
 
   const deadline = Date.now() + 15000;
@@ -164,6 +173,7 @@ async function cmdStart(args) {
         `URL: ${server.url}`,
         `Session: ${id}`,
         `Video: ${video} (${info.width}x${info.height}, ${info.frameCount} frames, ${info.duration.toFixed(2)} s, ${fps})`,
+        ...(LOOPBACK.has(opts.host) ? [] : ['', `Warning: the server listens on ${opts.host}, so anyone on the network who has the URL can open the review. Traffic is plain HTTP.`]),
         '',
         'Give the user the URL, then wait for the review with:',
         `node "${SCRIPT}" wait ${id}`,
@@ -496,16 +506,40 @@ async function cmdServe([id]) {
     req.on('error', reject);
   });
 
+  const prefix = `/${meta.token}/`;
+  const local = LOOPBACK.has(meta.host);
+  let allowedHosts = new Set();
+
+  // The token in the URL path keeps other web pages and other local users out.
+  // The Host and Origin checks add a second layer against DNS rebinding and cross-site requests.
+  function rejected(req, url) {
+    if (!meta.token || !(url.pathname + '/').startsWith(prefix)) return 404;
+    if (local && !allowedHosts.has(req.headers.host)) return 403;
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      const origin = req.headers.origin;
+      if (origin && origin !== `http://${req.headers.host}`) return 403;
+      if (!/^application\/json\b/.test(req.headers['content-type'] || '')) return 415;
+    }
+    return 0;
+  }
+
   const server = http.createServer(async (req, res) => {
-    lastSeen = Date.now();
     const url = new URL(req.url, 'http://x');
+    const status = rejected(req, url);
+    if (status) return res.writeHead(status).end();
+    if (url.pathname === prefix.slice(0, -1)) return res.writeHead(308, { Location: prefix }).end();
+    lastSeen = Date.now();
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    const route = url.pathname.slice(prefix.length - 1);
     try {
-      if (req.method === 'GET' && url.pathname === '/') {
+      if (req.method === 'GET' && route === '/') {
         sendFile(req, res, path.join(HERE, 'ui.html'), 'text/html; charset=utf-8');
-      } else if (req.method === 'GET' && url.pathname === '/api/meta') {
-        const { seek, video, ...pub } = meta;
+      } else if (req.method === 'GET' && route === '/api/meta') {
+        const { seek, video, token, ...pub } = meta;
         json(res, 200, { ...pub, path: video, playback, finished, sent: sent.length });
-      } else if (req.method === 'GET' && url.pathname === '/api/frame') {
+      } else if (req.method === 'GET' && route === '/api/frame') {
         const i = Number(url.searchParams.get('i'));
         const kind = url.searchParams.get('kind') === 'thumb' ? 'thumb' : 'full';
         if (!Number.isInteger(i) || i < 0 || i >= N) return json(res, 400, { error: 'bad frame index' });
@@ -516,7 +550,7 @@ async function cmdServe([id]) {
         for (const near of [k + 1, k - 1]) if (near >= 0 && near * CHUNK < N) ensureChunk(near, kind, true).catch(() => {});
         if (!fs.existsSync(file)) return json(res, 500, { error: `frame ${i} could not be decoded` });
         sendFile(req, res, file, 'image/jpeg', 'max-age=86400');
-      } else if (req.method === 'GET' && url.pathname === '/video') {
+      } else if (req.method === 'GET' && route === '/video') {
         if (playback === 'original') {
           const type = path.extname(meta.video).toLowerCase() === '.webm' ? 'video/webm' : 'video/mp4';
           sendFile(req, res, meta.video, type);
@@ -525,19 +559,19 @@ async function cmdServe([id]) {
         } else {
           res.writeHead(404).end();
         }
-      } else if (req.method === 'POST' && url.pathname === '/api/proxy') {
+      } else if (req.method === 'POST' && route === '/api/proxy') {
         if (playback === 'original') startProxy();
         json(res, 200, { playback });
-      } else if (req.method === 'POST' && (url.pathname === '/api/send' || url.pathname === '/api/finish')) {
+      } else if (req.method === 'POST' && (route === '/api/send' || route === '/api/finish')) {
         const body = await readBody(req);
-        const last = url.pathname === '/api/finish';
+        const last = route === '/api/finish';
         await inOrder(async () => {
           if (finished) return json(res, 409, { error: 'The review is already closed.' });
           const count = await writePart(body);
           if (last) await close('finished');
           json(res, 200, { ok: true, count, sent: sent.length });
         });
-      } else if (req.method === 'POST' && url.pathname === '/api/cancel') {
+      } else if (req.method === 'POST' && route === '/api/cancel') {
         await inOrder(() => close('cancelled'));
         json(res, 200, { ok: true });
       } else {
@@ -551,8 +585,9 @@ async function cmdServe([id]) {
 
   server.listen(meta.port || 0, meta.host || '127.0.0.1', () => {
     const { port } = server.address();
-    const host = meta.host === '0.0.0.0' ? os.hostname() : meta.host;
-    const url = `http://${host}:${port}/`;
+    allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`]);
+    const host = meta.host === '0.0.0.0' || meta.host === '::' ? os.hostname() : meta.host.includes(':') ? `[${meta.host}]` : meta.host;
+    const url = `http://${host}:${port}${prefix}`;
     fs.writeFileSync(path.join(dir, 'server.json'), JSON.stringify({ pid: process.pid, port, url }));
     console.log(`listening on ${url}`);
   });
