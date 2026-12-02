@@ -51,7 +51,13 @@ ln -s "$PWD/skills/videoscope" ~/.claude/skills/videoscope
 
 ## Usage
 
-> Here is the recording: /path/to/bug.mov. Use videoscope and fix what I mark.
+Example prompts:
+
+> Here is a recording of the bug: ~/Desktop/flicker.mov. Use videoscope, I'll mark the frames where the list flickers. Find the cause and fix it.
+
+> Record the iOS simulator while you open the chat and send a message, then open the recording in videoscope so I can mark what looks wrong.
+
+> I don't like this animation: ~/Movies/onboarding-transition.mp4. Open it in videoscope, I'll mark the frames that feel off and sketch what I want instead. Then change the animation.
 
 The agent starts a session, posts a link, and waits. Open the link and mark frames. **Send** hands the agent the comments you have so far, so it can start working while you keep reviewing. Sent comments are locked. **Finish** sends anything left and closes the review.
 
@@ -90,6 +96,10 @@ node --test tests/smoke.test.mjs
 ```
 
 The smoke test needs ffmpeg. CI runs it on Linux, macOS and Windows.
+
+## Support
+
+Report bugs and ask questions in [GitHub Issues](https://github.com/adamgrzybowski/Videoscope/issues).
 
 ## License
 

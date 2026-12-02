@@ -7,7 +7,7 @@ description: Local web UI for frame-by-frame video review. The user marks frames
 
 Requires Node.js 18+ and `ffmpeg` 5.1+/`ffprobe` on PATH (or set `VIDEOSCOPE_FFMPEG` / `VIDEOSCOPE_FFPROBE` to their paths). `SCRIPT` is the absolute path of `scripts/videoscope.mjs` in this skill's directory.
 
-1. **Video path.** Use only a path the user gave you (typed, pasted or attached). Never search folders for a video. No path: ask and stop.
+1. **Video path.** Use only a path the user gave you (typed, pasted or attached) or a recording you made yourself in this task. Never search folders for a video. No path: ask and stop.
 
 2. **Start:** `node "SCRIPT" start "/absolute/path/to/video.mov"`
    `STATUS: ready` prints `URL:` and `Session:`, and the server keeps running in the background. On `STATUS: error` show the error and the likely fix (for example installing ffmpeg), then stop.
