@@ -6,35 +6,50 @@
 <title>Videoscope</title>
 <style>
 :root {
-  --bg: #0e1014; --panel: #161920; --panel2: #1d212a; --border: #2a2f3b;
-  --text: #e7e9ee; --muted: #8c94a8; --accent: #5b9dff; --accent-weak: rgba(91,157,255,.22);
-  --mark: #ffb648; --danger: #ff6b6b;
-  --side-w: 340px; --panel-h: 280px;
+  --bg: #0e1014; --panel: #161920; --panel2: #1d212a; --border: #2a2f3b; --control-border: #5d6577; --hover: #262b37; --press: #2c3240;
+  --text: #e7e9ee; --muted: #8c94a8; --accent: #5b9dff; --accent-hover: #74acff; --on-accent: #0b1220; --accent-weak: rgba(91,157,255,.22);
+  --mark: #ffb648; --on-mark: #1b1300; --sent: #6e768a; --on-sent: #000; --ok: #4ad295; --danger: #ff6b6b; --danger-fill: #b33a3a; --ok-fill: #1f7a55;
+  --side-w: 340px; --panel-h: 280px; --lane-h: 52px;
+  color-scheme: dark;
+  scrollbar-color: #3b4252 transparent;
 }
 * { box-sizing: border-box; }
 html { height: 100%; overflow: auto; }
-body { height: 100%; min-height: 460px; margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+body { height: 100%; min-height: 460px; margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; caret-color: var(--accent); }
+::selection { background: rgba(91,157,255,.4); color: #fff; }
 button, input, textarea, select { font: inherit; color: inherit; }
-button { background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
-button:hover:not(:disabled) { border-color: #3b4252; background: #232835; }
-button:disabled { opacity: .45; cursor: default; }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-button.primary:hover:not(:disabled) { background: #74acff; }
+button { background: var(--panel2); border: 1px solid var(--control-border); border-radius: 6px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { background: var(--hover); border-color: #737c90; }
+button:active:not(:disabled) { background: var(--press); }
+button:disabled { cursor: default; color: var(--muted); border-color: var(--border); background: var(--panel2); opacity: .6; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+button.primary:active:not(:disabled) { background: #4a8be8; border-color: #4a8be8; }
+button.primary:disabled { background: var(--panel2); border-color: var(--border); color: var(--muted); font-weight: 400; }
 button.small { padding: 2px 8px; font-size: 12px; }
 button.danger { color: var(--danger); }
-kbd { font: 11px ui-monospace, Menlo, monospace; background: var(--panel2); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
+button.danger-fill { background: var(--danger-fill); border-color: var(--danger-fill); color: #fff; font-weight: 600; }
+button.danger-fill:hover:not(:disabled) { background: #c44545; border-color: #c44545; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+textarea:focus-visible, input:focus-visible { outline: none; }
+kbd { font: 11px ui-monospace, Menlo, monospace; background: var(--panel2); border: 1px solid var(--control-border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
 button kbd { background: transparent; color: var(--muted); margin-left: 2px; }
 .mono { font-family: ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
-textarea { width: 100%; resize: vertical; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 7px 8px; min-height: 64px; display: block; }
-textarea:focus, input:focus, select:focus { outline: none; border-color: var(--accent); }
+textarea { width: 100%; resize: vertical; background: var(--bg); border: 1px solid var(--control-border); border-radius: 6px; padding: 7px 8px; min-height: 64px; display: block; }
+::placeholder { color: var(--muted); opacity: 1; }
+textarea:focus, input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 [hidden] { display: none !important; }
+.ico { width: 14px; height: 14px; display: block; fill: currentColor; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; }
 
 header { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--panel); min-width: 0; }
 header .title { font-weight: 600; white-space: nowrap; }
 header .file { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
 header .actions { display: flex; gap: 8px; }
 #helpBtn { min-width: 30px; padding: 5px 0; color: var(--muted); }
+#helpBtn[aria-expanded=true] { color: var(--text); border-color: var(--accent); }
+#sendBtn, #finishBtn { min-width: 6.5em; font-variant-numeric: tabular-nums; }
+#sendBtn { min-width: 7.5em; }
 
 main { display: grid; min-width: 0; min-height: 0; grid-template-columns: minmax(0, 1fr) var(--side-w); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "stage side" "controls side"; }
 body[data-layout=side] main { grid-template-areas: "stage side" "controls controls"; }
@@ -48,11 +63,12 @@ body[data-layout=stack] main { grid-template-columns: minmax(0, 1fr); grid-templ
 .tools .sep { width: 20px; height: 1px; background: var(--border); margin: 2px 0; flex: none; }
 .tools .grow { flex: 1; }
 .tools #colorBtn { position: relative; padding-bottom: 5px; }
-.tools #colorBtn::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 3px; height: 4px; border-radius: 2px; background: var(--c); box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
-.palette { position: absolute; left: 46px; z-index: 5; display: flex; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
-.palette button { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); }
+.tools #colorBtn::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 3px; height: 4px; border-radius: 2px; background: var(--c); box-shadow: 0 0 0 1px rgba(255,255,255,.35); }
+.palette { position: absolute; left: 46px; z-index: 5; display: flex; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--control-border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+.palette button { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); }
+.palette button:hover:not(:disabled) { border-color: rgba(255,255,255,.8); }
 .palette button.on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
-.tools #zoomBtn { font-size: 10px; }
+.tools #zoomBtn { font-size: 11px; font-variant-numeric: tabular-nums; }
 .canvas { position: relative; flex: 1; min-width: 0; }
 .viewport { position: absolute; inset: 0; overflow: hidden; }
 .viewport video, .viewport img, .viewport svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -60,27 +76,34 @@ body[data-layout=stack] main { grid-template-columns: minmax(0, 1fr); grid-templ
 .viewport svg { pointer-events: none; }
 .stage.drawing .viewport svg { pointer-events: auto; cursor: crosshair; touch-action: none; }
 .stage.zoomed .viewport { overflow: auto; }
+.stage.zoomed:not(.drawing) .viewport { cursor: grab; }
+.stage.zoomed.panning .viewport { cursor: grabbing; }
 .stage.zoomed .viewport > * { inset: auto; left: 0; top: 0; max-width: none; object-fit: initial; }
 .badge { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,.72); padding: 3px 8px; border-radius: 5px; font-size: 12px; pointer-events: none; display: flex; align-items: center; gap: 6px; }
-.badge.loading::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; animation: spin .7s linear infinite; }
+.badge.loading::before, .spin::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; animation: spin .7s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .badge.loading::before, .spin::before { animation: none; border-top-color: rgba(255,255,255,.3); border-color: #fff; } }
 .canvas .error { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--danger); text-align: center; padding: 20px; }
 
 .controls { grid-area: controls; background: var(--panel); border-top: 1px solid var(--border); min-width: 0; container-type: inline-size; }
-.transport { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 8px 12px 4px; }
+.transport { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 8px 12px 4px; }
 .transport .group, .transport .readout { display: flex; align-items: center; gap: 6px; }
 .transport .group.nav { gap: 4px; }
-.transport .group.nav button { min-width: 42px; }
-.transport #playBtn { background: var(--accent-weak); border-color: var(--accent); }
+.transport .group.nav button { width: 34px; height: 28px; padding: 0; display: grid; place-items: center; }
+.transport #playBtn { width: 42px; background: var(--accent-weak); border-color: var(--accent); }
+.transport #playBtn:hover { background: rgba(91,157,255,.32); }
+.transport #playBtn:active { background: rgba(91,157,255,.42); }
 .transport #time { margin-right: 6px; }
-.transport input[type=number] { width: 70px; background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; }
+.transport #delta { min-width: 9ch; }
+.transport input[type=number] { width: 70px; background: var(--panel2); border: 1px solid var(--control-border); border-radius: 6px; padding: 4px 6px; }
+.pb-note { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 @container (max-width: 520px) { #delta { display: none; } }
 
-.overview { position: relative; height: 22px; margin: 0 12px; cursor: pointer; touch-action: none; }
+.overview { position: relative; height: 22px; margin: 0 12px; cursor: pointer; touch-action: none; border-radius: 4px; }
 .overview .bg { position: absolute; left: 0; right: 0; top: 7px; height: 8px; background: var(--panel2); border: 1px solid var(--border); border-radius: 4px; }
 .overview .mark { position: absolute; top: 7px; height: 8px; min-width: 3px; background: var(--mark); border-radius: 2px; }
 .overview .mark.active { background: var(--accent); }
-.overview .mark.sent { background: #5a6274; }
+.overview .mark.sent { background: var(--sent); }
 .overview .win { position: absolute; top: 3px; height: 16px; border: 2px solid #fff; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,.5); transform: translateX(-50%); pointer-events: none; }
 
 .track { --cell: 24px; position: relative; margin: 0 0 6px; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -89,55 +112,75 @@ body[data-layout=stack] main { grid-template-columns: minmax(0, 1fr); grid-templ
 .ruler i { position: absolute; bottom: 0; width: 1px; height: 3px; background: var(--border); }
 .ruler i.maj { height: 5px; background: var(--muted); }
 .ruler b { position: absolute; bottom: 5px; left: 0; transform: translateX(-50%); font: 400 10px ui-monospace, Menlo, monospace; color: var(--muted); }
+.ruler i.cur { height: 5px; background: #fff; }
+.ruler i.cur b { color: var(--text); font-weight: 700; }
 .film { position: relative; height: 56px; background: #0a0c10; }
 .film img { position: absolute; top: 0; width: var(--cell); height: 100%; object-fit: contain; pointer-events: none; }
 .film .grid { position: absolute; top: 0; bottom: 0; background-image: linear-gradient(90deg, rgba(0,0,0,.6) 1px, transparent 1px); background-size: var(--cell) 100%; pointer-events: none; }
 .film .band { position: absolute; top: 0; bottom: 0; background: rgba(91,157,255,.3); border: 2px solid var(--accent); border-radius: 3px; pointer-events: none; }
-.band u { pointer-events: auto; position: absolute; top: -2px; bottom: -2px; width: 8px; cursor: ew-resize; background: var(--accent); border-radius: 3px; }
-.band u::after { content: ""; position: absolute; left: 3px; top: 30%; bottom: 30%; width: 2px; background: rgba(255,255,255,.8); border-radius: 1px; }
-.band u[data-h=s] { left: -8px; }
-.band u[data-h=e] { right: -8px; }
-.lane { position: relative; height: 20px; }
-.bar { position: absolute; height: 14px; background: var(--mark); color: #1b1300; border-radius: 3px; font: 700 10px/14px -apple-system, system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+.band u { pointer-events: auto; position: absolute; top: -2px; bottom: -2px; width: 12px; cursor: ew-resize; background: var(--accent); border-radius: 3px; }
+.band u::after { content: ""; position: absolute; left: 5px; top: 30%; bottom: 30%; width: 2px; background: rgba(11,18,32,.75); border-radius: 1px; }
+.band u[data-h=s] { left: -12px; }
+.band u[data-h=e] { right: -12px; }
+.lane { position: relative; height: var(--lane-h); }
+.bar { position: absolute; height: 14px; background: var(--mark); color: var(--on-mark); border-radius: 3px; font: 700 10px/14px -apple-system, system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
 .bar span { position: absolute; }
-.bar.active { background: var(--accent); color: #fff; }
-.bar.sent { background: #4a5162; color: #c9cfdd; }
+.bar.active { background: var(--accent); color: var(--on-accent); }
+.bar.sent { background: var(--sent); color: var(--on-sent); }
 .playhead { position: absolute; top: 14px; bottom: 0; border-radius: 3px 3px 0 0; left: 50%; width: var(--cell); margin-left: calc(var(--cell) / -2); border: solid #fff; border-width: 0 2px; background: rgba(255,255,255,.1); pointer-events: none; }
 @media (max-height: 700px) { .film { height: 40px; } }
 
 aside { grid-area: side; border-left: 1px solid var(--border); background: var(--panel); display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 body[data-layout=stack] aside { border-left: 0; border-top: 1px solid var(--border); }
-aside h3, aside summary { margin: 0; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+aside h3, aside summary, .help h4 { margin: 0; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 .side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 8px; }
 .list { flex: 1; overflow: auto; min-height: 0; }
 .item { padding: 8px 12px 8px 9px; border-left: 3px solid transparent; cursor: pointer; }
 .item:hover { background: var(--panel2); }
+.item:focus-visible { outline-offset: -2px; }
 .item.active { border-left-color: var(--accent); background: var(--panel2); cursor: default; }
 .item .head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; cursor: pointer; }
-.item .num { min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--mark); color: #1b1300; font-size: 11px; font-weight: 700; text-align: center; line-height: 18px; }
-.item.active .num { background: var(--accent); color: #fff; }
-.item.sent .num { background: #4a5162; color: #c9cfdd; }
-.item .sent-tag { margin-left: auto; font-size: 11px; color: #4ad295; white-space: nowrap; }
+.item .num { min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--mark); color: var(--on-mark); font-size: 11px; font-weight: 700; text-align: center; line-height: 18px; font-variant-numeric: tabular-nums; }
+.item.here .num { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--muted); }
+.item.active .num { background: var(--accent); color: var(--on-accent); }
+.item.sent .num { background: var(--sent); color: var(--on-sent); }
+.item .sent-tag { margin-left: auto; font-size: 11px; color: var(--ok); white-space: nowrap; }
+.item .meta { font-size: 12px; margin: 1px 0 0 24px; font-variant-numeric: tabular-nums; }
 .agent-line { padding: 0 12px 8px; font-size: 12px; color: var(--muted); }
-.item .text { white-space: pre-wrap; word-break: break-word; margin-top: 3px; }
-.item .drawn { font-size: 12px; margin-top: 2px; }
+.item .text { white-space: pre-wrap; word-break: break-word; margin: 3px 0 0 24px; }
+.item .editor { margin-left: 24px; }
+.item .text.none { color: var(--muted); font-style: italic; }
 .item .editor { display: grid; gap: 8px; margin-top: 8px; }
 .item .btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .item .btns .push { margin-left: auto; }
 .item .hint { font-size: 11px; }
 .empty-list { padding: 2px 12px 10px; color: var(--muted); display: grid; gap: 6px; }
 .note { border-top: 1px solid var(--border); padding: 10px 12px; }
-.note summary { cursor: pointer; }
+.note summary { cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.note summary::before { content: ""; width: 0; height: 0; border: 4px solid transparent; border-left: 5px solid currentColor; border-right: 0; transition: transform .15s ease-out; }
+.note[open] summary::before { transform: rotate(90deg); }
+.note summary::-webkit-details-marker { display: none; }
+.note .note-state { margin-left: auto; font-size: 11px; letter-spacing: 0; text-transform: none; font-weight: 400; }
+.note .note-state.sent { color: var(--ok); }
 .note[open] summary { margin-bottom: 8px; }
 .note textarea { min-height: 48px; background: var(--panel2); }
 
-.help { position: fixed; top: 46px; right: 10px; z-index: 9; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.5); max-width: calc(100vw - 20px); }
+.toast { margin: 0 12px 8px; display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px 7px 10px; border-radius: 6px; background: var(--ok-fill); color: #fff; font-size: 12px; }
+.toast.err { background: var(--danger-fill); }
+.toast .msg { flex: 1; padding-top: 2px; }
+.toast button { background: rgba(0,0,0,.25); border-color: rgba(255,255,255,.45); color: #fff; }
+.toast button:hover:not(:disabled) { background: rgba(0,0,0,.4); border-color: #fff; }
+.toast .x { padding: 2px 7px; }
+
+.help { position: fixed; top: 46px; right: 10px; z-index: 9; background: var(--panel); border: 1px solid var(--control-border); border-radius: 8px; padding: 12px 16px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.5); max-width: calc(100vw - 20px); max-height: calc(100vh - 60px); overflow: auto; display: grid; grid-template-columns: auto auto; gap: 14px 28px; }
+.help section { display: grid; gap: 6px; align-content: start; }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; font-size: 12px; }
-.overlay { position: fixed; inset: 0; background: rgba(6,8,12,.82); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
-.overlay .box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 22px 26px; max-width: 420px; text-align: center; }
-.overlay h2 { margin: 0 0 6px; font-size: 18px; }
-.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--danger); color: #fff; padding: 8px 14px; border-radius: 6px; z-index: 11; max-width: 80vw; }
-.toast.ok { background: #1f7a55; }
+
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--control-border); border-radius: 10px; padding: 22px 26px; max-width: 420px; box-shadow: 0 16px 48px rgba(0,0,0,.6); }
+dialog::backdrop { background: rgba(6,8,12,.82); }
+dialog h2 { margin: 0 0 6px; font-size: 18px; }
+#overlay { text-align: center; }
+#confirm .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 </style>
 </head>
 <body data-layout="wide">
@@ -145,56 +188,59 @@ aside h3, aside summary { margin: 0; font-size: 11px; letter-spacing: .06em; tex
   <span class="title">Videoscope</span>
   <span class="file" id="file"></span>
   <div class="actions">
-    <button id="helpBtn" title="Keyboard shortcuts (?)">?</button>
     <button id="cancelBtn" title="Close the review without sending">Cancel</button>
-    <button id="sendBtn" class="primary" disabled title="Send the new comments to the agent and keep reviewing">Send</button>
-    <button id="finishBtn" disabled title="Send anything not sent yet and close the review">Finish</button>
+    <button id="helpBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" aria-expanded="false" aria-controls="help">?</button>
+    <button id="sendBtn" class="primary" disabled title="Send the new comments to the agent and keep reviewing (⌘/Ctrl+Enter)">Send</button>
+    <button id="finishBtn" disabled title="Send anything not sent yet and close the review (⌘/Ctrl+Shift+Enter)">Finish</button>
   </div>
 </header>
 <main>
   <div class="stage" id="stage">
     <div class="tools" id="tools">
-      <button data-tool="rect" title="Draw a rectangle (R)"><svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/></svg></button>
-      <button data-tool="ellipse" title="Draw an ellipse (E)"><svg viewBox="0 0 16 16"><ellipse cx="8" cy="8" rx="5.5" ry="4.5"/></svg></button>
-      <button data-tool="arrow" title="Draw an arrow (A)"><svg viewBox="0 0 16 16"><path d="M3 13 13 3M7 3h6v6"/></svg></button>
-      <button data-tool="pen" title="Draw freehand (P)"><svg viewBox="0 0 16 16"><path d="M2.5 12.5c1.5-5 3-8 4.5-8s0 6 2 6 2.500-3 4.500-4"/></svg></button>
+      <button data-tool="rect" title="Draw a rectangle (R)" aria-pressed="false"><svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/></svg></button>
+      <button data-tool="ellipse" title="Draw an ellipse (E)" aria-pressed="false"><svg viewBox="0 0 16 16"><ellipse cx="8" cy="8" rx="5.5" ry="4.5"/></svg></button>
+      <button data-tool="arrow" title="Draw an arrow (A)" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M3 13 13 3M7 3h6v6"/></svg></button>
+      <button data-tool="pen" title="Draw freehand (P)" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M2.5 12.5c1.5-5 3-8 4.5-8s0 6 2 6 2.500-3 4.500-4"/></svg></button>
       <span class="sep"></span>
-      <button id="colorBtn" title="Drawing colour"><svg viewBox="0 0 16 16"><path d="M8 1.500a6 5.500 0 1 0 0 11c.900 0 1.400-.600 1.400-1.300 0-.800-.500-1-.500-1.700 0-.600.500-1 1.200-1h1.400A2.500 2.500 0 0 0 14 6.100C14 3.500 11.300 1.500 8 1.500Z"/><circle cx="5" cy="6.500" r=".6"/><circle cx="7.500" cy="4.300" r=".6"/><circle cx="10.500" cy="5" r=".6"/></svg></button>
+      <button id="colorBtn" title="Drawing colour (1-7)" aria-haspopup="true" aria-expanded="false" aria-controls="palette"><svg viewBox="0 0 16 16"><path d="M8 1.500a6 5.500 0 1 0 0 11c.900 0 1.400-.600 1.400-1.300 0-.800-.500-1-.500-1.700 0-.600.500-1 1.200-1h1.400A2.500 2.500 0 0 0 14 6.100C14 3.500 11.300 1.500 8 1.500Z"/><circle cx="5" cy="6.500" r=".6"/><circle cx="7.500" cy="4.300" r=".6"/><circle cx="10.500" cy="5" r=".6"/></svg></button>
       <button id="undoBtn" title="Undo the last shape (⌘/Ctrl+Z)"><svg viewBox="0 0 16 16"><path d="M5 3 2 6l3 3M2 6h7a4 4 0 0 1 0 8H6"/></svg></button>
       <span class="grow"></span>
-      <button id="zoomBtn" title="Zoom: fit / 100% / 200% (Z)">Fit</button>
+      <button id="zoomBtn" title="Zoom: fit, then pixel-accurate steps (Z)">Fit</button>
     </div>
-    <div class="palette" id="palette" hidden></div>
+    <div class="palette" id="palette" role="group" aria-label="Drawing colour" hidden></div>
     <div class="canvas">
-      <div class="viewport">
+      <div class="viewport" id="viewport">
         <video id="video" muted playsinline preload="auto"></video>
         <img id="frame" alt="">
         <svg id="draw" xmlns="http://www.w3.org/2000/svg"></svg>
       </div>
       <div class="badge" id="modeBadge" hidden></div>
-      <div class="error" id="stageError" hidden></div>
+      <div class="error" id="stageError" role="alert" hidden></div>
     </div>
   </div>
   <div class="controls" id="controls">
     <div class="transport">
       <div class="group nav">
-        <button id="revBtn" title="Play backwards (J)">◀</button>
-        <button id="playBtn" title="Play / pause (Space)">▶</button>
+        <button id="revBtn" title="Play backwards (J, again for faster, Shift+J slower)" aria-label="Play backwards"></button>
+        <button id="prevBtn" title="Previous frame (←, Alt for 10)" aria-label="Previous frame"></button>
+        <button id="playBtn" title="Play / pause (Space, L again for faster, Shift+L slower)" aria-label="Play"></button>
+        <button id="nextBtn" title="Next frame (→, Alt for 10)" aria-label="Next frame"></button>
       </div>
-      <label class="readout">
+      <div class="readout">
         <span class="mono" id="time"></span>
-        <span class="muted">Frame</span>
-        <input type="number" id="frameInput" min="0" class="mono">
+        <label class="muted" for="frameInput">Frame</label>
+        <input type="number" id="frameInput" min="0" class="mono" title="Go to frame (G)">
         <span class="muted mono" id="total"></span>
         <span class="muted mono" id="delta" title="Time since previous frame"></span>
-      </label>
+      </div>
+      <div class="pb-note" id="pbNote" aria-live="polite" hidden></div>
     </div>
-    <div class="overview" id="overview" title="Whole recording. Click or drag to jump.">
+    <div class="overview" id="overview" title="Whole recording. Click or drag to jump." tabindex="0" role="slider" aria-label="Position in the recording" aria-valuemin="0">
       <div class="bg"></div>
       <div id="marks"></div>
       <div class="win" id="win"></div>
     </div>
-    <div class="track" id="track" title="Drag or scroll to move frame by frame">
+    <div class="track" id="track" title="Drag or scroll to move frame by frame" aria-hidden="true">
       <div class="ruler" id="ruler"></div>
       <div class="film" id="film">
         <div class="grid" id="grid"></div>
@@ -209,55 +255,101 @@ aside h3, aside summary { margin: 0; font-size: 11px; letter-spacing: .06em; tex
       <h3>Comments <span id="count"></span></h3>
       <button class="small" id="newBtn" title="Comment on the current frame (C)">+ Comment <kbd>C</kbd></button>
     </div>
-    <div class="agent-line" id="agentLine" hidden></div>
+    <div class="toast" id="toast" role="status" hidden><span class="msg"></span><button class="small act" hidden></button><button class="small x" aria-label="Dismiss" hidden>×</button></div>
+    <div class="agent-line" id="agentLine" aria-live="polite" hidden></div>
     <div class="list" id="list"></div>
     <details class="note" id="noteBox">
-      <summary>General note</summary>
-      <textarea id="note" placeholder="Optional context for the whole recording"></textarea>
+      <summary>General note <span class="note-state" id="noteState"></span></summary>
+      <textarea id="note" aria-label="General note" placeholder="Optional context for the whole recording"></textarea>
     </details>
   </aside>
 </main>
-<div class="help" id="help" hidden>
-  <div class="keys">
-    <span><kbd>Space</kbd></span><span>Play / pause</span>
-    <span><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></span><span>Play backwards, stop, play</span>
-    <span><kbd>←</kbd> <kbd>→</kbd></span><span>Step 1 frame (<kbd>Alt</kbd> 10)</span>
-    <span><kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd></span><span>Select a range of frames</span>
-    <span><kbd>C</kbd></span><span>Comment on the frame or range</span>
-    <span><kbd>I</kbd> <kbd>O</kbd></span><span>Start / end the open comment here</span>
-    <span><kbd>R</kbd> <kbd>E</kbd> <kbd>A</kbd> <kbd>P</kbd></span><span>Rectangle, ellipse, arrow, pen</span>
-    <span><kbd>⌘/Ctrl</kbd> <kbd>Z</kbd></span><span>Undo the last shape</span>
-    <span><kbd>Esc</kbd></span><span>Drop the tool, then close the comment</span>
-    <span><kbd>[</kbd> <kbd>]</kbd></span><span>Previous / next comment</span>
-    <span><kbd>Z</kbd></span><span>Zoom</span>
-    <span><kbd>?</kbd></span><span>Show or hide this list</span>
-  </div>
+<div class="help" id="help" role="dialog" aria-label="Keyboard shortcuts" hidden>
+  <section>
+    <h4>Playback</h4>
+    <div class="keys">
+      <span><kbd>Space</kbd></span><span>Play / pause</span>
+      <span><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></span><span>Play backwards, stop, play</span>
+      <span><kbd>J</kbd> <kbd>L</kbd> again</span><span>Faster, up to 4×</span>
+      <span><kbd>Shift</kbd> <kbd>J</kbd> <kbd>L</kbd></span><span>Slower, down to 0.25×</span>
+    </div>
+    <h4>Navigate</h4>
+    <div class="keys">
+      <span><kbd>←</kbd> <kbd>→</kbd> <kbd>,</kbd> <kbd>.</kbd></span><span>Step 1 frame (<kbd>Alt</kbd> 10)</span>
+      <span><kbd>Home</kbd> <kbd>End</kbd></span><span>First / last frame</span>
+      <span><kbd>G</kbd></span><span>Go to a frame number</span>
+      <span><kbd>[</kbd> <kbd>]</kbd></span><span>Previous / next comment</span>
+      <span><kbd>Z</kbd></span><span>Zoom. Drag to pan when zoomed</span>
+    </div>
+  </section>
+  <section>
+    <h4>Mark</h4>
+    <div class="keys">
+      <span><kbd>C</kbd> <kbd>Enter</kbd></span><span>Comment on the frame or range</span>
+      <span><kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd></span><span>Select a range of frames</span>
+      <span><kbd>I</kbd> <kbd>O</kbd></span><span>Start / end the open comment here</span>
+      <span><kbd>Esc</kbd></span><span>Leave the text box, drop the tool, then close the comment</span>
+      <span><kbd>⌘/Ctrl</kbd> <kbd>Enter</kbd></span><span>In a comment: close it</span>
+      <span><kbd>N</kbd></span><span>Write the general note</span>
+    </div>
+    <h4>Draw</h4>
+    <div class="keys">
+      <span><kbd>R</kbd> <kbd>E</kbd> <kbd>A</kbd> <kbd>P</kbd></span><span>Rectangle, ellipse, arrow, pen</span>
+      <span><kbd>1</kbd>–<kbd>7</kbd></span><span>Drawing colour</span>
+      <span><kbd>⌘/Ctrl</kbd> <kbd>Z</kbd></span><span>Undo the last shape</span>
+    </div>
+    <h4>Send</h4>
+    <div class="keys">
+      <span><kbd>⌘/Ctrl</kbd> <kbd>Enter</kbd></span><span>Send the new comments</span>
+      <span><kbd>⌘/Ctrl</kbd> <kbd>Shift</kbd> <kbd>Enter</kbd></span><span>Finish the review</span>
+      <span><kbd>?</kbd></span><span>Show or hide this list</span>
+    </div>
+  </section>
 </div>
-<div class="overlay" id="overlay" hidden><div class="box"><h2 id="overlayTitle"></h2><div class="muted" id="overlayText"></div></div></div>
-<div class="toast" id="toast" hidden></div>
+<dialog id="overlay" aria-labelledby="overlayTitle"><h2 id="overlayTitle"></h2><div class="muted" id="overlayText"></div></dialog>
+<dialog id="confirm" aria-labelledby="confirmTitle">
+  <h2 id="confirmTitle"></h2>
+  <div class="muted" id="confirmText"></div>
+  <form method="dialog" class="btns">
+    <button value="no" id="confirmNo">Keep reviewing</button>
+    <button value="yes" id="confirmYes" autofocus></button>
+  </form>
+</dialog>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const els = {
   header: $('header'), controls: $('controls'), help: $('help'), helpBtn: $('helpBtn'), tools: $('tools'),
-  stage: $('stage'), video: $('video'), img: $('frame'), draw: $('draw'), modeBadge: $('modeBadge'), stageError: $('stageError'),
-  playBtn: $('playBtn'), revBtn: $('revBtn'), frameInput: $('frameInput'), total: $('total'), time: $('time'), delta: $('delta'),
+  stage: $('stage'), viewport: $('viewport'), video: $('video'), img: $('frame'), draw: $('draw'), modeBadge: $('modeBadge'), stageError: $('stageError'),
+  playBtn: $('playBtn'), revBtn: $('revBtn'), prevBtn: $('prevBtn'), nextBtn: $('nextBtn'), frameInput: $('frameInput'), total: $('total'), time: $('time'), delta: $('delta'), pbNote: $('pbNote'),
   zoomBtn: $('zoomBtn'), colorBtn: $('colorBtn'), palette: $('palette'), undoBtn: $('undoBtn'),
   overview: $('overview'), marks: $('marks'), win: $('win'),
   track: $('track'), ruler: $('ruler'), film: $('film'), grid: $('grid'), band: $('band'), lane: $('lane'),
-  list: $('list'), count: $('count'), newBtn: $('newBtn'), note: $('note'), noteBox: $('noteBox'),
+  list: $('list'), count: $('count'), newBtn: $('newBtn'), note: $('note'), noteBox: $('noteBox'), noteState: $('noteState'),
   sendBtn: $('sendBtn'), finishBtn: $('finishBtn'), cancelBtn: $('cancelBtn'), agentLine: $('agentLine'), toast: $('toast'),
+  overlay: $('overlay'), confirm: $('confirm'),
 };
 
-const ZOOMS = [0, 1, 2];
+const ZOOMS = [1, 2, 4];
+const RATES = [0.25, 0.5, 1, 2, 4];
 const TOOLS_W = 40;
+const LANE_PITCH = 16, LANE_ROOM = 48;
 const COLORS = ['#ff4d4f', '#ff9f0a', '#ffd60a', '#32d74b', '#4da3ff', '#ffffff', '#000000'];
+const COLOR_NAMES = ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'White', 'Black'];
+const ICON = {
+  play: '<svg class="ico" viewBox="0 0 16 16"><path d="M4.5 3v10l8-5z"/></svg>',
+  rev: '<svg class="ico" viewBox="0 0 16 16"><path d="M11.5 3v10l-8-5z"/></svg>',
+  pause: '<svg class="ico" viewBox="0 0 16 16"><path d="M4.5 3.5h2v9h-2zM9.5 3.5h2v9h-2z"/></svg>',
+  prev: '<svg class="ico" viewBox="0 0 16 16"><path d="M4 3.5v9" fill="none" stroke-width="1.6" stroke-linecap="round"/><path d="M12.5 3.5v9L6.5 8z"/></svg>',
+  next: '<svg class="ico" viewBox="0 0 16 16"><path d="M12 3.5v9" fill="none" stroke-width="1.6" stroke-linecap="round"/><path d="M3.5 3.5v9l6-4.5z"/></svg>',
+};
 
 let M = null, N = 0, times = [];
 let cur = 0, comments = [], activeId = null;
-let playing = false, playDir = 1, playToken = 0, videoOk = false, zoom = 0, rafId = 0, done = false;
-let settleTimer = 0, spinTimer = 0, thumbTimer = 0, lastDir = 1;
-let tool = null, color = COLORS[0], ds = null, listSig = '', view = [0, 0], CELL = 24, sentNote = '', busy = false;
+let playing = false, playDir = 1, playToken = 0, rate = 1, videoOk = false, zoom = 0, rafId = 0, done = false;
+let settleTimer = 0, spinTimer = 0, thumbTimer = 0, pollTimer = 0, lastDir = 1;
+let tool = null, color = COLORS[0], ds = null, listSig = '', view = [0, 0], CELL = 24, sentNote = '', busy = false, offline = false, agentCount = 0;
+let pointerIn = null;
 const loaded = new Set();
 const inflight = new Map();
 const thumbs = new Map();
@@ -275,15 +367,37 @@ const clamp = (i) => Math.max(0, Math.min(N - 1, i));
 const frameUrl = (i, kind) => `api/frame?i=${i}&kind=${kind}`;
 const pct = (i) => (N > 1 ? (i / (N - 1)) * 100 : 0);
 const active = () => comments.find((c) => c.id === activeId) || null;
-const isEmpty = (c) => !c.text.trim() && !c.shapes.length;
+// A range with no text still marks something, so only a bare single frame counts as empty.
+const isEmpty = (c) => !c.text.trim() && !c.shapes.length && c.start === c.end;
 const inRange = (c, i) => i >= c.start && i <= c.end;
 const label = (c) => (c.start === c.end ? `Frame ${c.start}` : `Frames ${c.start}–${c.end}`);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const unsent = () => comments.filter((c) => !c.sent && !isEmpty(c));
 
-function toast(msg, ok = false) {
-  els.toast.textContent = msg; els.toast.hidden = false;
-  els.toast.classList.toggle('ok', ok);
-  clearTimeout(toast.t); toast.t = setTimeout(() => (els.toast.hidden = true), 5000);
+// Sent comments keep the number the agent got. New ones continue after it in frame order, which is how the server numbers a batch.
+function numbers() {
+  const map = new Map();
+  let next = agentCount;
+  for (const c of comments) if (c.sent) { map.set(c.id, c.num); next = Math.max(next, c.num || 0); }
+  for (const c of comments) if (!c.sent) map.set(c.id, ++next);
+  return map;
 }
+
+function toast(msg, { ok = false, action = null, persist = false } = {}) {
+  const t = els.toast;
+  t.querySelector('.msg').textContent = msg;
+  t.classList.toggle('err', !ok);
+  t.setAttribute('role', ok ? 'status' : 'alert');
+  const act = t.querySelector('.act'), x = t.querySelector('.x');
+  act.hidden = !action;
+  if (action) { act.textContent = action.label; act.onclick = () => { hideToast(); action.run(); }; }
+  x.hidden = !(persist || !ok);
+  x.onclick = hideToast;
+  t.hidden = false;
+  clearTimeout(toast.t);
+  if (ok && !persist) toast.t = setTimeout(hideToast, action ? 8000 : 4000);
+}
+function hideToast() { clearTimeout(toast.t); els.toast.hidden = true; }
 
 function frameAt(t) {
   let lo = 0, hi = N - 1;
@@ -303,7 +417,6 @@ function swapTo(i) {
   clearTimeout(spinTimer);
   els.img.src = frameUrl(i, 'full'); els.img.hidden = false; els.video.style.visibility = 'hidden';
   setBadge(null); els.stageError.hidden = true;
-  applyZoom();
 }
 
 function request(j) {
@@ -359,20 +472,37 @@ function go(i) {
   render();
 }
 
-function play(dir = 1) {
+const rateLabel = () => (rate === 1 ? '' : ` · ${rate}×`);
+function playBadge() { setBadge(`${playDir > 0 ? 'Playback preview' : 'Reverse preview'}${rateLabel()}`); }
+
+function setRate(r) {
+  rate = Math.max(RATES[0], Math.min(RATES[RATES.length - 1], r));
+  if (playing && videoOk && playDir > 0) els.video.playbackRate = rate;
+  if (playing) playBadge();
+}
+
+function setPlayIcons() {
+  const fwd = playing && playDir > 0, back = playing && playDir < 0;
+  els.playBtn.innerHTML = fwd ? ICON.pause : ICON.play;
+  els.revBtn.innerHTML = back ? ICON.pause : ICON.rev;
+  els.playBtn.setAttribute('aria-label', fwd ? 'Pause' : 'Play');
+  els.revBtn.setAttribute('aria-label', back ? 'Pause' : 'Play backwards');
+}
+
+function play(dir = 1, r = 1) {
   if (N < 2) return;
   if (playing) pause(false);
   if (dir > 0 && cur >= N - 1) cur = 0;
   if (dir < 0 && cur <= 0) cur = N - 1;
-  playing = true; playDir = dir;
+  playing = true; playDir = dir; rate = r;
   const token = ++playToken;
   cancelPending();
-  (dir > 0 ? els.playBtn : els.revBtn).textContent = '❚❚';
-  setBadge(dir > 0 ? 'Playback preview' : 'Reverse preview');
+  setPlayIcons();
+  playBadge();
   const v = els.video;
   const live = () => playing && token === playToken;
   if (videoOk && dir > 0) {
-    v.playbackRate = 1;
+    v.playbackRate = rate;
     const startPlayback = () => {
       if (!live()) return;
       v.style.visibility = 'visible'; els.img.hidden = true;
@@ -398,7 +528,7 @@ function play(dir = 1) {
   const step = () => {
     if (!live()) return;
     const now = performance.now();
-    pos += ((now - last) / 1000) * dir; last = now;
+    pos += ((now - last) / 1000) * dir * rate; last = now;
     if (dir > 0 ? pos >= times[N - 1] : pos <= 0) { cur = dir > 0 ? N - 1 : 0; pause(true); return; }
     if (videoOk && !v.seeking) v.currentTime = pos;
     const i = frameAt(pos);
@@ -415,22 +545,87 @@ function pause(show = true) {
   if (!playing) return;
   playing = false;
   cancelAnimationFrame(rafId);
-  els.playBtn.textContent = '▶'; els.revBtn.textContent = '◀';
+  setPlayIcons();
   setBadge(null);
   if (videoOk) { els.video.pause(); if (playDir > 0) cur = frameAt(els.video.currentTime); }
   if (show) { showFrame(cur); render(); }
 }
 
-function applyZoom() {
-  const z = ZOOMS[zoom];
+// J and L start playback, and pressing the same key again speeds it up. Shift slows it down.
+function shuttle(dir, slower) {
+  if (playing && playDir === dir) { setRate(slower ? rate / 2 : rate * 2); return; }
+  play(dir, slower ? 0.5 : 1);
+}
+
+// ---- zoom ----
+
+const dpr = () => window.devicePixelRatio || 1;
+function fitScale() {
+  const r = els.viewport.getBoundingClientRect();
+  return Math.min(r.width / M.width, r.height / M.height);
+}
+// Steps at or below the fitted size would shrink the picture, so the cycle skips them.
+function zoomSteps() {
+  const fit = fitScale();
+  const steps = ZOOMS.filter((z) => z / dpr() > fit * 1.05);
+  return [0, ...(steps.length ? steps : [ZOOMS[ZOOMS.length - 1]]).slice(0, 2)];
+}
+
+function videoPointAt(x, y) {
+  const ctm = els.draw.getScreenCTM();
+  if (!ctm) return null;
+  const p = new DOMPoint(x, y).matrixTransform(ctm.inverse());
+  return [Math.max(0, Math.min(M.width, p.x)), Math.max(0, Math.min(M.height, p.y))];
+}
+
+function applyZoom(anchor = null) {
+  const vp = els.viewport, r = vp.getBoundingClientRect();
+  const ax = anchor ? anchor[0] : r.left + r.width / 2, ay = anchor ? anchor[1] : r.top + r.height / 2;
+  const at = videoPointAt(ax, ay);
+  const z = zoom;
   els.stage.classList.toggle('zoomed', z > 0);
   els.zoomBtn.textContent = z ? `${z * 100}%` : 'Fit';
   els.zoomBtn.classList.toggle('on', z > 0);
-  const dpr = window.devicePixelRatio || 1;
+  const s = z / dpr(), w = M.width * s, h = M.height * s;
+  const ox = z ? Math.max(0, (r.width - w) / 2) : 0, oy = z ? Math.max(0, (r.height - h) / 2) : 0;
   for (const el of [els.img, els.video, els.draw]) {
-    el.style.width = z ? `${(M.width * z) / dpr}px` : '';
-    el.style.height = z ? `${(M.height * z) / dpr}px` : '';
+    el.style.width = z ? `${w}px` : '';
+    el.style.height = z ? `${h}px` : '';
+    el.style.left = z ? `${ox}px` : '';
+    el.style.top = z ? `${oy}px` : '';
   }
+  if (z && at) {
+    vp.scrollLeft = ox + at[0] * s - (ax - r.left);
+    vp.scrollTop = oy + at[1] * s - (ay - r.top);
+  }
+}
+
+function cycleZoom() {
+  const steps = zoomSteps();
+  const i = steps.indexOf(zoom);
+  zoom = steps[(i + 1) % steps.length];
+  applyZoom(pointerIn);
+}
+
+function setupPan() {
+  const vp = els.viewport;
+  vp.addEventListener('pointermove', (e) => { pointerIn = [e.clientX, e.clientY]; });
+  vp.addEventListener('pointerleave', () => { pointerIn = null; });
+  vp.addEventListener('pointerdown', (e) => {
+    if (!zoom || (tool && e.button === 0) || (e.button !== 0 && e.button !== 1)) return;
+    e.preventDefault();
+    const sx = e.clientX, sy = e.clientY, l0 = vp.scrollLeft, t0 = vp.scrollTop;
+    try { vp.setPointerCapture(e.pointerId); } catch {}
+    els.stage.classList.add('panning');
+    const move = (ev) => { vp.scrollLeft = l0 - (ev.clientX - sx); vp.scrollTop = t0 - (ev.clientY - sy); };
+    const up = () => {
+      els.stage.classList.remove('panning');
+      vp.removeEventListener('pointermove', move); vp.removeEventListener('pointerup', up); vp.removeEventListener('pointercancel', up);
+    };
+    vp.addEventListener('pointermove', move);
+    vp.addEventListener('pointerup', up);
+    vp.addEventListener('pointercancel', up);
+  });
 }
 
 // ---- drawing ----
@@ -454,47 +649,61 @@ function shapeSvg(s) {
   return `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="rgba(0,0,0,.55)" stroke-width="${sw * 1.8}">${d}</g><g stroke="${safeColor(s.c)}" stroke-width="${sw}">${d}</g></g>`;
 }
 
-function badgeSvg(s, n) {
+function badgeSvg(s, n, sent) {
   const sw = strokeW();
   const [x, y] = s.t === 'arrow' ? [s.x1, s.y1] : s.t === 'pen' ? s.pts[0] : [s.x, s.y];
-  return `<circle cx="${n0(x)}" cy="${n0(y)}" r="${sw * 2.6}" fill="#ffb648" stroke="rgba(0,0,0,.6)" stroke-width="${sw * 0.3}"/><text x="${n0(x)}" y="${n0(y)}" text-anchor="middle" dominant-baseline="central" font-size="${sw * 3.4}" font-weight="700" font-family="system-ui, sans-serif" fill="#1b1300">${n}</text>`;
+  const [bg, fg] = sent ? ['#6e768a', '#000'] : ['#ffb648', '#1b1300'];
+  return `<circle cx="${n0(x)}" cy="${n0(y)}" r="${sw * 2.6}" fill="${bg}" stroke="rgba(0,0,0,.6)" stroke-width="${sw * 0.3}"/><text x="${n0(x)}" y="${n0(y)}" text-anchor="middle" dominant-baseline="central" font-size="${sw * 3.4}" font-weight="700" font-family="system-ui, sans-serif" fill="${fg}">${n}</text>`;
 }
 
-function renderDraw() {
+function renderDraw(nums = numbers()) {
   let h = '';
-  comments.forEach((c, n) => {
-    if (!c.shapes.length || !inRange(c, cur)) return;
-    h += `<g opacity="${activeId && c.id !== activeId ? 0.5 : 1}">${c.shapes.map(shapeSvg).join('')}${badgeSvg(c.shapes[0], n + 1)}</g>`;
-  });
+  for (const c of comments) {
+    if (!c.shapes.length || !inRange(c, cur)) continue;
+    const dim = c.sent ? 0.55 : activeId && c.id !== activeId ? 0.5 : 1;
+    h += `<g opacity="${dim}">${c.shapes.map(shapeSvg).join('')}${badgeSvg(c.shapes[0], nums.get(c.id), c.sent)}</g>`;
+  }
   if (ds) h += shapeSvg(ds);
   els.draw.innerHTML = h;
 }
 
 function setTool(t) {
   tool = tool === t ? null : t;
-  for (const b of els.tools.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === tool);
+  for (const b of els.tools.querySelectorAll('[data-tool]')) {
+    b.classList.toggle('on', b.dataset.tool === tool);
+    b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
+  }
   els.stage.classList.toggle('drawing', !!tool);
 }
 
 function setColor(c) {
   color = c;
   els.colorBtn.style.setProperty('--c', c);
-  for (const b of els.palette.children) b.classList.toggle('on', b.dataset.c === c);
+  els.colorBtn.title = `Drawing colour: ${COLOR_NAMES[COLORS.indexOf(c)]} (1-7)`;
+  for (const b of els.palette.children) {
+    b.classList.toggle('on', b.dataset.c === c);
+    b.setAttribute('aria-pressed', String(b.dataset.c === c));
+  }
 }
 
 function togglePalette(show = els.palette.hidden) {
+  if (!show && els.palette.hidden) return;
   els.palette.hidden = !show;
   els.palette.style.top = `${els.colorBtn.offsetTop - 5}px`;
   els.colorBtn.classList.toggle('on', show);
+  els.colorBtn.setAttribute('aria-expanded', String(show));
+  if (show) els.palette.querySelector('.on')?.focus();
+  else if (els.palette.contains(document.activeElement)) els.colorBtn.focus();
 }
 
 function setupPalette() {
-  for (const c of COLORS) {
+  COLORS.forEach((c, k) => {
     const b = document.createElement('button');
-    b.dataset.c = c; b.style.background = c; b.title = c;
+    b.dataset.c = c; b.style.background = c; b.title = `${COLOR_NAMES[k]} (${k + 1})`;
+    b.setAttribute('aria-label', COLOR_NAMES[k]);
     b.onclick = () => { setColor(c); togglePalette(false); };
     els.palette.appendChild(b);
-  }
+  });
   els.colorBtn.onclick = (e) => { e.stopPropagation(); togglePalette(); };
 }
 
@@ -630,54 +839,74 @@ function jumpComment(dir) {
   if (next) openComment(next);
 }
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const unsent = () => comments.filter((c) => !c.sent && !isEmpty(c));
+function deleteComment(c, n) {
+  comments = comments.filter((x) => x !== c);
+  activeId = null;
+  saveDraft(); render();
+  toast(`Comment ${n} deleted.`, { ok: true, action: { label: 'Undo', run: () => { if (done) return; comments.push(c); activeId = c.id; saveDraft(); render(); } } });
+}
+
+function clearDrawing(c) {
+  const shapes = c.shapes;
+  c.shapes = [];
+  saveDraft(); render();
+  toast(`Drawing cleared.`, { ok: true, action: { label: 'Undo', run: () => { if (done || c.sent) return; c.shapes = shapes; saveDraft(); render(); } } });
+}
 
 function updateSend() {
   const fresh = unsent().length;
   const sent = comments.filter((c) => c.sent).length;
   const note = els.note.value.trim();
   const newNote = !!note && note !== sentNote;
+  const closed = done || busy || offline;
   els.count.textContent = fresh + sent ? `(${fresh + sent})` : '';
-  els.sendBtn.disabled = done || busy || (!fresh && !newNote);
-  els.sendBtn.textContent = fresh ? `Send ${fresh} new` : 'Send';
-  els.finishBtn.disabled = done || busy || (!fresh && !sent && !note);
+  els.sendBtn.disabled = closed || (!fresh && !newNote);
+  if (!busy) els.sendBtn.textContent = fresh ? `Send ${fresh} new` : newNote && sentNote ? 'Send note' : 'Send';
+  els.finishBtn.disabled = closed || (!fresh && !sent && !note);
+  // Once nothing is waiting, finishing is the next step, so it takes the primary style.
+  const finishNext = !fresh && !newNote && (sent > 0 || !!sentNote);
+  els.sendBtn.classList.toggle('primary', !finishNext);
+  els.finishBtn.classList.toggle('primary', finishNext);
   els.cancelBtn.hidden = sent > 0 || !!sentNote;
   els.agentLine.hidden = !sent;
   els.agentLine.textContent = fresh
     ? `Agent has ${plural(sent, 'comment')}, ${fresh} not sent yet.`
     : `Agent has ${plural(sent, 'comment')}. Add more or press Finish.`;
+  els.noteState.textContent = sentNote ? (note === sentNote ? 'sent ✓' : 'changed, not sent') : '';
+  els.noteState.classList.toggle('sent', !!sentNote && note === sentNote);
 }
 
 const EDITOR = `<div class="editor">
-  <textarea placeholder="What is wrong here?"></textarea>
+  <textarea aria-label="Comment text" placeholder="What is wrong here?"></textarea>
+  <div class="muted hint"><kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd> covers more frames. After typing, press <kbd>Esc</kbd> first.</div>
   <div class="btns">
     <button class="small primary" data-a="done" title="Close the comment (⌘/Ctrl+Enter)">Done</button>
-    <button class="small" data-a="clear">Clear drawing</button>
-    <button class="small danger push" data-a="del">Delete</button>
+    <button class="small push" data-a="clear">Clear drawing</button>
+    <button class="small danger" data-a="del">Delete</button>
   </div>
-  <div class="muted hint">Hold <kbd>Shift</kbd> and press <kbd>←</kbd> <kbd>→</kbd> to cover more frames.</div>
 </div>`;
 
-function renderList() {
-  const sig = JSON.stringify([activeId, comments.map((c) => [c.id, c.start, c.end, c.id === activeId ? '' : c.text, c.shapes.length, !!c.sent])]);
+function renderList(nums) {
+  const sig = JSON.stringify([activeId, comments.map((c) => [c.id, c.start, c.end, c.id === activeId ? '' : c.text, c.shapes.length, !!c.sent, nums.get(c.id)])]);
   if (sig === listSig) return;
   listSig = sig;
   const old = els.list.querySelector('textarea');
   const focus = old && document.activeElement === old ? [old.selectionStart, old.selectionEnd] : null;
+  const focusedItem = document.activeElement?.closest?.('.item')?.dataset.id;
   els.list.innerHTML = '';
   if (!comments.length) {
     els.list.innerHTML = '<div class="empty-list"><span>Nothing marked yet.</span><span>Press <kbd>C</kbd> to comment on the frame you are on, or pick a tool on the left and draw on the video.</span><span>Hold <kbd>Shift</kbd> and press <kbd>←</kbd> <kbd>→</kbd> to select a range.</span></div>';
     return;
   }
-  comments.forEach((c, n) => {
+  for (const c of comments) {
     const on = c.id === activeId;
+    const n = nums.get(c.id);
     const item = document.createElement('div');
     item.className = 'item' + (on ? ' active' : '') + (c.sent ? ' sent' : '');
-    item.innerHTML = `<div class="head"><span class="num">${n + 1}</span><b class="mono"></b><span class="muted mono"></span>${c.sent ? '<span class="sent-tag" title="The agent has this comment. It can no longer be changed.">sent ✓</span>' : ''}</div>${on ? EDITOR : '<div class="text"></div>'}<div class="muted drawn"></div>`;
+    item.dataset.id = c.id;
+    item.innerHTML = `<div class="head"><span class="num">${n}</span><b class="mono"></b>${c.sent ? '<span class="sent-tag" title="The agent has this comment. It can no longer be changed.">sent ✓</span>' : ''}</div><div class="muted meta"></div>${on ? EDITOR : '<div class="text"></div>'}`;
     item.querySelector('b').textContent = label(c);
-    item.querySelector('.head .muted').textContent = c.start === c.end ? fmt(times[c.start]) : `${c.end - c.start + 1} frames`;
-    item.querySelector('.drawn').textContent = c.shapes.length ? `${c.shapes.length} ${c.shapes.length === 1 ? 'shape' : 'shapes'} drawn` : '';
+    item.querySelector('.meta').textContent = [fmt(times[c.start]), c.start !== c.end && `${c.end - c.start + 1} frames`, c.shapes.length && plural(c.shapes.length, 'shape')].filter(Boolean).join(' · ');
     if (on) {
       const ta = item.querySelector('textarea');
       ta.value = c.text;
@@ -685,22 +914,35 @@ function renderList() {
       item.querySelector('.head').onclick = () => go(c.start);
       item.querySelector('[data-a=done]').onclick = () => { closeActive(); render(); };
       item.querySelector('[data-a=clear]').hidden = !c.shapes.length;
-      item.querySelector('[data-a=clear]').onclick = () => { c.shapes = []; saveDraft(); render(); };
-      item.querySelector('[data-a=del]').onclick = () => { comments = comments.filter((x) => x !== c); activeId = null; saveDraft(); render(); };
+      item.querySelector('[data-a=clear]').onclick = () => clearDrawing(c);
+      item.querySelector('[data-a=del]').onclick = () => deleteComment(c, n);
     } else {
-      item.querySelector('.text').textContent = c.text;
+      const text = item.querySelector('.text');
+      text.textContent = c.text || (c.shapes.length ? '' : 'No text');
+      text.classList.toggle('none', !c.text);
+      item.tabIndex = 0;
+      item.setAttribute('role', 'button');
+      item.setAttribute('aria-label', `Comment ${n}, ${label(c)}${c.sent ? ', sent' : ''}`);
+      if (c.sent) item.title = 'Sent. Click to jump to its frame.';
       item.onclick = () => openComment(c);
+      item.onkeydown = (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault(); e.stopPropagation();
+        openComment(c);
+        if (c.sent) els.list.querySelector(`[data-id="${c.id}"]`)?.focus(); else focusEditor();
+      };
     }
     els.list.appendChild(item);
-  });
+  }
   const item = els.list.querySelector('.item.active');
   if (item) item.scrollIntoView({ block: 'nearest' });
   if (focus && item) { const ta = item.querySelector('textarea'); ta.focus(); ta.setSelectionRange(...focus); }
+  else if (focusedItem) els.list.querySelector(`[data-id="${focusedItem}"]`)?.focus();
 }
 
 // ---- timeline ----
 
-function renderTrack() {
+function renderTrack(nums) {
   const cell = Math.max(14, Math.min(72, Math.round((els.film.clientHeight * M.width) / M.height)));
   if (cell !== CELL) {
     CELL = cell;
@@ -716,9 +958,12 @@ function renderTrack() {
 
   let h = '';
   const every = CELL >= 40 ? 1 : CELL >= 18 ? 5 : 10;
+  const gap = Math.ceil(28 / CELL);
   for (let i = first; i <= last; i++) {
+    const here = i === cur;
     const major = i % every === 0;
-    h += `<i class="${major ? 'maj' : ''}" style="left:${x(i) + CELL / 2}px">${major ? `<b>${i}</b>` : ''}</i>`;
+    const text = here || (major && Math.abs(i - cur) > gap);
+    h += `<i class="${here ? 'cur' : major ? 'maj' : ''}" style="left:${x(i) + CELL / 2}px">${text ? `<b>${i}</b>` : ''}</i>`;
   }
   els.ruler.innerHTML = h;
 
@@ -752,26 +997,39 @@ function renderTrack() {
     els.band.style.left = `${l}px`; els.band.style.width = `${r - l}px`;
   } else els.band.hidden = true;
 
-  const ends = [];
-  let bars = '';
-  comments.forEach((c, n) => {
+  // Overlapping ranges stack in lanes. More lanes than fit get thinner so the strip keeps its height.
+  const ends = [], lanes = [];
+  comments.forEach((c, k) => {
     let lane = ends.findIndex((e) => e < c.start - 2);
-    if (lane < 0) lane = ends.length < 3 ? ends.length : 0;
+    if (lane < 0) lane = ends.length;
     ends[lane] = Math.max(ends[lane] ?? -1, c.end);
+    lanes[k] = lane;
+  });
+  const pitch = Math.min(LANE_PITCH, LANE_ROOM / Math.max(1, ends.length));
+  const bh = Math.max(3, pitch - 2);
+  let bars = '';
+  comments.forEach((c, k) => {
     if (c.end < first || c.start > last) return;
     const [l, r] = edge(c);
-    bars += `<div class="bar${c.id === activeId ? ' active' : c.sent ? ' sent' : ''}" data-n="${n}" style="left:${l}px;width:${r - l}px;top:${lane * 16 + 3}px"><span style="left:${Math.max(2, 2 - l)}px">${n + 1}</span></div>`;
+    const n = nums.get(c.id);
+    const lbl = bh >= 9 ? `<span style="left:${Math.max(2, 2 - l)}px;font-size:${Math.min(10, bh - 1).toFixed(0)}px">${n}</span>` : '';
+    bars += `<div class="bar${c.id === activeId ? ' active' : c.sent ? ' sent' : ''}" data-id="${c.id}" title="Comment ${n}" style="left:${l}px;width:${r - l}px;top:${(lanes[k] * pitch + 3).toFixed(1)}px;height:${bh.toFixed(1)}px;line-height:${bh.toFixed(1)}px">${lbl}</div>`;
   });
   els.lane.innerHTML = bars;
-  els.lane.style.height = `${Math.max(1, ends.length) * 16 + 4}px`;
 }
 
 function renderOverview(light) {
   if (!light) {
     els.marks.innerHTML = comments.map((c) => `<div class="mark${c.id === activeId ? ' active' : c.sent ? ' sent' : ''}" style="left:${pct(c.start)}%;width:calc(${pct(c.end) - pct(c.start)}% + 3px)"></div>`).join('');
   }
-  els.win.style.left = `${pct(cur)}%`;
-  els.win.style.width = `${Math.max(8, ((view[1] - view[0]) / Math.max(1, N - 1)) * els.overview.clientWidth)}px`;
+  const W = els.overview.clientWidth;
+  const w = Math.min(W, Math.max(8, ((view[1] - view[0]) / Math.max(1, N - 1)) * W));
+  const left = Math.max(w / 2, Math.min(W - w / 2, (pct(cur) / 100) * W));
+  els.win.style.left = `${left}px`;
+  els.win.style.width = `${w}px`;
+  els.overview.setAttribute('aria-valuemax', String(N - 1));
+  els.overview.setAttribute('aria-valuenow', String(cur));
+  els.overview.setAttribute('aria-valuetext', `Frame ${cur}, ${fmt(times[cur])}`);
 }
 
 function setupOverview() {
@@ -818,7 +1076,8 @@ function setupTrack() {
       t.classList.remove('dragging');
       if (handle) saveDraft();
       if (moved || ev.type === 'pointercancel') return;
-      if (bar) openComment(comments[Number(bar.dataset.n)]);
+      const c = bar && comments.find((x) => x.id === bar.dataset.id);
+      if (c) openComment(c);
       else if (!handle) go(frameUnder(ev));
     };
     t.addEventListener('pointermove', move);
@@ -840,16 +1099,21 @@ function setupTrack() {
 
 function render(light = false) {
   if (!light) comments.sort((a, b) => a.start - b.start || a.end - b.end);
+  const nums = numbers();
   els.frameInput.value = cur;
   els.time.textContent = fmt(times[cur]);
   els.delta.textContent = cur > 0 ? `+${((times[cur] - times[cur - 1]) * 1000).toFixed(1)} ms` : '';
   els.time.title = `Current time of ${fmt(times[N - 1])}${els.delta.textContent ? `, ${els.delta.textContent} since the previous frame` : ''}`;
-  renderTrack();
+  renderTrack(nums);
   renderOverview(light);
-  renderDraw();
+  renderDraw(nums);
   if (light) return;
   els.newBtn.title = `Comment on frame ${cur} (C)`;
-  renderList();
+  renderList(nums);
+  for (const item of els.list.querySelectorAll('.item')) {
+    const c = comments.find((x) => x.id === item.dataset.id);
+    item.classList.toggle('here', !!c && inRange(c, cur));
+  }
   updateSend();
 }
 
@@ -862,36 +1126,68 @@ async function post(url, body) {
   return data;
 }
 
+function ask(title, text, yes, danger = false) {
+  return new Promise((resolve) => {
+    const d = els.confirm;
+    $('confirmTitle').textContent = title; $('confirmText').textContent = text;
+    const y = $('confirmYes');
+    y.textContent = yes; y.className = danger ? 'danger-fill' : 'primary';
+    d.returnValue = '';
+    d.addEventListener('close', () => resolve(d.returnValue === 'yes'), { once: true });
+    if (playing) pause();
+    d.showModal();
+    y.focus();
+  });
+}
+
 function finishUi(title, text) {
   done = true;
   pause(false);
+  hideToast(); toggleHelp(false); togglePalette(false);
+  if (els.confirm.open) els.confirm.close();
   store(draftKey(), undefined);
   $('overlayTitle').textContent = title; $('overlayText').textContent = text;
-  $('overlay').hidden = false;
+  if (!els.overlay.open) els.overlay.showModal();
 }
 
 // Sends what the agent does not have yet. With last set it also closes the review.
 async function send(last = false) {
+  if (busy || done || offline) return;
   closeActive();
+  render();
+  if (last) {
+    const fresh = unsent().length;
+    const note = els.note.value.trim();
+    const newNote = !!note && note !== sentNote;
+    const what = [fresh && plural(fresh, 'new comment'), newNote && 'the note'].filter(Boolean).join(' and ');
+    const ok = await ask('Finish the review?', `${what ? `Sends ${what} and closes` : 'Closes'} the review. You cannot add comments after this.`, 'Finish');
+    if (!ok) return;
+  }
   busy = true;
   render();
   const batch = unsent();
-  (last ? els.finishBtn : els.sendBtn).textContent = batch.length ? 'Exporting frames…' : 'Sending…';
+  const btn = last ? els.finishBtn : els.sendBtn;
+  btn.textContent = batch.length ? 'Exporting frames…' : 'Sending…';
   try {
     const out = [];
     for (const c of batch) {
       out.push({ start: c.start, end: c.end, text: c.text, shapes: c.shapes, overlay: c.shapes.length ? await overlayPng(c.shapes) : null });
     }
-    await post(last ? 'api/finish' : 'api/send', { comments: out, note: els.note.value });
-    for (const c of batch) c.sent = true;
+    const r = await post(last ? 'api/finish' : 'api/send', { comments: out, note: els.note.value });
+    const base = Number.isInteger(r.sent) ? r.sent - batch.length : agentCount;
+    batch.forEach((c, k) => { c.sent = true; c.num = base + k + 1; });
+    agentCount = base + batch.length;
     sentNote = els.note.value.trim();
     busy = false;
+    els.finishBtn.textContent = 'Finish';
+    render();
     if (last) {
-      finishUi('Review finished', 'The agent has everything you sent. You can close this tab.');
+      const total = comments.filter((c) => c.sent).length;
+      finishUi('Review finished', `The agent has ${plural(total, 'comment')}${sentNote ? ' and the general note' : ''}. You can close this tab.`);
       return;
     }
     saveDraft();
-    toast(batch.length ? `Sent ${plural(batch.length, 'comment')} to the agent. Keep going, then press Finish.` : 'Sent the note to the agent.', true);
+    toast(batch.length ? `Sent ${plural(batch.length, 'comment')} to the agent. Keep going, then press Finish.` : 'Sent the note to the agent.', { ok: true });
   } catch (e) {
     busy = false;
     toast(`Sending failed: ${e.message}`);
@@ -901,7 +1197,9 @@ async function send(last = false) {
 }
 
 async function cancelReview() {
-  if (!confirm('Close the review without sending anything to the agent?')) return;
+  const n = unsent().length;
+  const ok = await ask('Close without sending?', `Nothing is sent to the agent.${n ? ` ${plural(n, 'comment')} will be discarded.` : ''}`, 'Close review', true);
+  if (!ok) return;
   try { await post('api/cancel'); finishUi('Review cancelled', 'Nothing was sent. You can close this tab.'); }
   catch (e) { toast(`Cancel failed: ${e.message}`); }
 }
@@ -914,33 +1212,68 @@ function setupVideo() {
     if (playing) pause(true);
     if (M.playback === 'original') {
       try { const r = await post('api/proxy'); M.playback = r.playback; } catch {}
+      updatePlaybackNote();
+      schedulePoll();
     }
   });
   v.addEventListener('loadeddata', () => { videoOk = true; });
   if (M.playback === 'original' || M.playback === 'proxy') v.src = `video?v=${M.playback}`;
 }
 
+function updatePlaybackNote() {
+  const pending = M.playback === 'proxy-pending';
+  els.pbNote.hidden = !pending;
+  els.pbNote.className = 'pb-note' + (pending ? ' spin' : '');
+  els.pbNote.textContent = pending ? 'Preparing smooth playback…' : '';
+  els.pbNote.title = pending ? 'The browser cannot play this format, so a playable copy is being made. Frame stepping works meanwhile.' : '';
+}
+
+function schedulePoll() {
+  clearTimeout(pollTimer);
+  if (done) return;
+  pollTimer = setTimeout(poll, offline ? 4000 : M.playback === 'proxy-pending' ? 2000 : 20000);
+}
+
 async function poll() {
   try {
     const r = await fetch('api/meta');
     const m = await r.json();
+    if (offline) { offline = false; toast('Connection to the Videoscope server is back.', { ok: true }); updateSend(); }
     if (m.playback !== M.playback) {
       M.playback = m.playback;
       if (m.playback === 'proxy') { videoOk = false; els.video.src = 'video?v=proxy'; }
+      updatePlaybackNote();
     }
     if (m.finished && !done) finishUi('Review closed', 'This review was already sent or cancelled.');
   } catch {
-    if (!done) toast('Lost connection to the Videoscope server.');
+    if (!done && !offline) {
+      offline = true;
+      toast('Lost connection to the Videoscope server. Retrying…', { persist: true });
+      updateSend();
+    }
   }
+  schedulePoll();
 }
 
-function cycleZoom() { zoom = (zoom + 1) % ZOOMS.length; applyZoom(); }
-function toggleHelp(show = els.help.hidden) { els.help.hidden = !show; }
+function toggleHelp(show = els.help.hidden) {
+  if (show) {
+    const wide = document.body.dataset.layout === 'wide';
+    els.help.style.top = `${els.header.offsetHeight + 6}px`;
+    els.help.style.right = wide ? `calc(var(--side-w) + 10px)` : '10px';
+  }
+  els.help.hidden = !show;
+  els.helpBtn.setAttribute('aria-expanded', String(show));
+}
+
+function openNote() {
+  els.noteBox.open = true;
+  els.note.focus();
+}
 
 // Picks the arrangement that leaves the video the most room for its aspect ratio.
 function layout() {
   const W = document.body.clientWidth, H = document.body.clientHeight;
-  let mode = 'wide', sideW = 340;
+  let mode = 'wide', sideW = Math.round(Math.min(340, Math.max(260, W * 0.26)));
   if (W < 860) {
     // Measure with full-width controls, which is how both narrow layouts place them.
     document.body.dataset.layout = 'stack';
@@ -959,26 +1292,35 @@ function layout() {
 
 function setupKeys() {
   document.addEventListener('keydown', (e) => {
-    if (done) return;
+    if (done || els.confirm.open) return;
     const t = e.target;
     const typing = t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type !== 'range');
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key === 'Enter' && !(typing && t.closest('.item'))) { e.preventDefault(); send(e.shiftKey); return; }
     if (typing) {
-      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && t.closest('.item')) { e.preventDefault(); closeActive(); render(); }
+      if (e.key === 'Enter' && mod) { e.preventDefault(); closeActive(); render(); }
+      // Right after C the text box is empty, so Shift with an arrow can still grow the range.
+      else if (e.shiftKey && !mod && !e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && t.closest('.item.active') && !t.value) {
+        e.preventDefault(); extend(e.key === 'ArrowLeft' ? -1 : 1); focusEditor();
+      }
       else if (e.key === 'Escape') t.blur();
       return;
     }
-    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undoShape(); return; }
-    if (e.metaKey || e.ctrlKey || (e.altKey && !e.key.startsWith('Arrow'))) return;
+    // A focused control keeps Enter and Space for itself.
+    if ((e.key === 'Enter' || e.key === ' ') && t.closest?.('button, summary, a, select, [role=button]')) return;
+    if (mod && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undoShape(); return; }
+    if (mod || (e.altKey && !e.key.startsWith('Arrow'))) return;
     const step = e.altKey ? 10 : 1;
+    if (/^[1-7]$/.test(e.key)) { setColor(COLORS[Number(e.key) - 1]); return; }
     switch (e.key) {
       case ' ': e.preventDefault(); playing ? pause() : play(); break;
-      case 'j': case 'J': playing && playDir < 0 ? pause() : play(-1); break;
+      case 'j': case 'J': shuttle(-1, e.shiftKey); break;
       case 'k': case 'K': pause(); break;
-      case 'l': case 'L': playing && playDir > 0 ? pause() : play(1); break;
+      case 'l': case 'L': shuttle(1, e.shiftKey); break;
       case 'ArrowLeft': case ',': e.preventDefault(); e.shiftKey ? extend(-1) : go(cur - step); break;
       case 'ArrowRight': case '.': e.preventDefault(); e.shiftKey ? extend(1) : go(cur + step); break;
-      case 'Home': go(0); break;
-      case 'End': go(N - 1); break;
+      case 'Home': e.preventDefault(); go(0); break;
+      case 'End': e.preventDefault(); go(N - 1); break;
       case 'i': case 'I': setEdge('start'); break;
       case 'o': case 'O': setEdge('end'); break;
       case 'c': case 'C': case 'Enter': e.preventDefault(); commentKey(); break;
@@ -986,6 +1328,8 @@ function setupKeys() {
       case 'e': case 'E': setTool('ellipse'); break;
       case 'a': case 'A': setTool('arrow'); break;
       case 'p': case 'P': setTool('pen'); break;
+      case 'g': case 'G': e.preventDefault(); if (playing) pause(); els.frameInput.focus(); els.frameInput.select(); break;
+      case 'n': case 'N': e.preventDefault(); openNote(); break;
       case 'Escape':
         if (!els.help.hidden) toggleHelp(false);
         else if (!els.palette.hidden) togglePalette(false);
@@ -1014,6 +1358,7 @@ async function init() {
   $('file').title = M.path;
   els.total.textContent = `/ ${N - 1}`;
   els.frameInput.max = N - 1;
+  els.overlay.addEventListener('cancel', (e) => e.preventDefault());
   if (M.finished) { finishUi('Review closed', 'This review was already sent or cancelled.'); return; }
 
   const draft = load(draftKey());
@@ -1022,19 +1367,28 @@ async function init() {
     els.note.value = draft.note || '';
     sentNote = draft.sentNote || '';
   }
+  comments.sort((a, b) => a.start - b.start || a.end - b.end);
+  let k = 0;
+  for (const c of comments) if (c.sent && !c.num) c.num = ++k;
+  agentCount = Math.max(Number(M.sent) || 0, ...comments.map((c) => c.num || 0));
   els.noteBox.open = !!els.note.value;
 
   layout();
-  window.addEventListener('resize', () => { layout(); render(); });
-  setupOverview(); setupTrack(); setupDraw(); setupKeys(); setupVideo(); setupPalette();
+  window.addEventListener('resize', () => { layout(); if (zoom) applyZoom(); render(); if (!els.help.hidden) toggleHelp(true); });
+  setupOverview(); setupTrack(); setupDraw(); setupPan(); setupKeys(); setupVideo(); setupPalette();
   setColor(color);
+  setPlayIcons();
+  els.prevBtn.innerHTML = ICON.prev; els.nextBtn.innerHTML = ICON.next;
   els.playBtn.onclick = () => (playing && playDir > 0 ? pause() : play(1));
   els.revBtn.onclick = () => (playing && playDir < 0 ? pause() : play(-1));
+  els.prevBtn.onclick = (e) => go(cur - (e.altKey ? 10 : 1));
+  els.nextBtn.onclick = (e) => go(cur + (e.altKey ? 10 : 1));
   for (const b of els.tools.querySelectorAll('[data-tool]')) b.onclick = () => setTool(b.dataset.tool);
   els.undoBtn.onclick = undoShape;
   els.zoomBtn.onclick = cycleZoom;
   els.newBtn.onclick = () => newComment();
   els.frameInput.onchange = () => go(Number(els.frameInput.value) || 0);
+  els.frameInput.onkeydown = (e) => { if (e.key === 'Enter') { go(Number(els.frameInput.value) || 0); els.frameInput.blur(); } };
   els.sendBtn.onclick = () => send(false);
   els.finishBtn.onclick = () => send(true);
   els.cancelBtn.onclick = cancelReview;
@@ -1042,11 +1396,12 @@ async function init() {
   els.helpBtn.onclick = (e) => { e.stopPropagation(); toggleHelp(); };
   document.addEventListener('click', (e) => {
     if (!els.help.contains(e.target)) toggleHelp(false);
-    if (!els.palette.contains(e.target)) togglePalette(false);
-    // A focused button would swallow Space and the other shortcuts.
-    e.target.closest?.('button')?.blur();
+    if (!els.palette.contains(e.target) && e.target !== els.colorBtn) togglePalette(false);
+    // A button focused by a mouse click would swallow Space and Enter. Keyboard activation keeps focus.
+    if (e.detail > 0) e.target.closest?.('button')?.blur();
   });
-  setInterval(poll, 20000);
+  updatePlaybackNote();
+  schedulePoll();
   go(0);
 }
 
