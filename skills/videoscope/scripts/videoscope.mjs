@@ -14,6 +14,7 @@ const ROOT = process.env.VIDEOSCOPE_HOME || path.join(os.tmpdir(), 'videoscope')
 const FFMPEG = process.env.VIDEOSCOPE_FFMPEG || 'ffmpeg';
 const FFPROBE = process.env.VIDEOSCOPE_FFPROBE || 'ffprobe';
 const CHUNK = 30;
+const PNG_PREFIX = 'data:image/png;base64,';
 const IDLE_LIMIT_MS = 6 * 60 * 60 * 1000;
 const BROWSER_CODECS = new Set(['h264', 'hevc', 'vp8', 'vp9', 'av1']);
 const BROWSER_EXTS = new Set(['.mp4', '.m4v', '.mov', '.webm']);
@@ -187,11 +188,27 @@ async function cmdWait(args) {
   const dir = sessionDir(rest[0]);
   if (!fs.existsSync(dir)) fail(`Unknown session: ${rest[0]}`);
   const deadline = Date.now() + timeout * 1000;
-  const resultFile = path.join(dir, 'result.md');
+  const cursorFile = path.join(dir, 'delivered');
+  const partFile = (n) => path.join(dir, `part-${String(n).padStart(3, '0')}.md`);
 
   while (true) {
-    if (fs.existsSync(path.join(dir, 'result.json'))) {
-      console.log(fs.readFileSync(resultFile, 'utf8'));
+    const delivered = Number(fs.existsSync(cursorFile) ? fs.readFileSync(cursorFile, 'utf8') : 0) || 0;
+    const result = readJson(path.join(dir, 'result.json'));
+    if (fs.existsSync(partFile(delivered + 1))) {
+      const last = result?.status === 'finished' && !fs.existsSync(partFile(delivered + 2));
+      fs.writeFileSync(cursorFile, String(delivered + 1));
+      console.log([
+        last ? 'STATUS: finished' : 'STATUS: submitted',
+        last
+          ? 'The user finished the review. This is the last part of it.'
+          : 'The review is still open and more comments may follow. Start on these now and run the same wait command again to get the rest.',
+        '',
+        fs.readFileSync(partFile(delivered + 1), 'utf8'),
+      ].join('\n'));
+      return;
+    }
+    if (result) {
+      console.log(fs.readFileSync(path.join(dir, 'result.md'), 'utf8'));
       return;
     }
     const server = readJson(path.join(dir, 'server.json'));
@@ -202,7 +219,7 @@ async function cmdWait(args) {
       fail(`The review server stopped without a result.\n${tail}`);
     }
     if (Date.now() > deadline) {
-      console.log(`STATUS: waiting\nThe user has not sent the review yet (${server.url}). Run the same wait command again.`);
+      console.log(`STATUS: waiting\nThe user has not sent anything new yet (${server.url}). Run the same wait command again.`);
       return;
     }
     await new Promise((r) => setTimeout(r, 500));
@@ -216,22 +233,47 @@ function cmdStop(args) {
   console.log('STATUS: stopped');
 }
 
+// Runs the newest job first because the viewer only waits for the frame it is on now.
+// Low priority jobs run when nothing else is queued.
 function limiter(max) {
   let active = 0;
   const queue = [];
   const next = () => {
     if (active >= max || queue.length === 0) return;
     active++;
-    const { fn, resolve, reject } = queue.shift();
+    const { fn, resolve, reject } = queue.pop();
     fn().then(resolve, reject).finally(() => {
       active--;
       next();
     });
   };
-  return (fn) => new Promise((resolve, reject) => {
-    queue.push({ fn, resolve, reject });
+  return (fn, low = false) => new Promise((resolve, reject) => {
+    if (low) queue.unshift({ fn, resolve, reject });
+    else queue.push({ fn, resolve, reject });
     next();
   });
+}
+
+function cleanShapes(list) {
+  const n = (v) => Math.round(Number(v) || 0);
+  return (Array.isArray(list) ? list : []).slice(0, 200).map((s) => {
+    if (s?.t === 'rect' || s?.t === 'ellipse') return { t: s.t, x: n(s.x), y: n(s.y), w: n(s.w), h: n(s.h) };
+    if (s?.t === 'arrow') return { t: 'arrow', x1: n(s.x1), y1: n(s.y1), x2: n(s.x2), y2: n(s.y2) };
+    if (s?.t === 'pen' && Array.isArray(s.pts) && s.pts.length) return { t: 'pen', pts: s.pts.slice(0, 5000).map((p) => [n(p?.[0]), n(p?.[1])]) };
+    return null;
+  }).filter(Boolean);
+}
+
+function describeShape(s) {
+  if (s.t === 'arrow') return `arrow from (${s.x1}, ${s.y1}) pointing at (${s.x2}, ${s.y2})`;
+  if (s.t === 'pen') {
+    const xs = s.pts.map((p) => p[0]);
+    const ys = s.pts.map((p) => p[1]);
+    const x = Math.min(...xs);
+    const y = Math.min(...ys);
+    return `freehand stroke inside x=${x} y=${y} width=${Math.max(...xs) - x} height=${Math.max(...ys) - y}`;
+  }
+  return `${s.t === 'rect' ? 'rectangle' : 'ellipse'} x=${s.x} y=${s.y} width=${s.w} height=${s.h}`;
 }
 
 async function cmdServe([id]) {
@@ -244,11 +286,14 @@ async function cmdServe([id]) {
   let playback = meta.browserPlayable ? 'original' : 'none';
   let proxyJob = null;
   let finished = false;
+  let parts = 0;
+  let sentNote = '';
+  const sent = [];
   let lastSeen = Date.now();
 
   const seekArgs = (i) => (i <= 0 ? [] : ['-ss', ((meta.seek[i - 1] + meta.seek[i]) / 2).toFixed(6)]);
 
-  function ensureChunk(k, kind) {
+  function ensureChunk(k, kind, low = false) {
     const key = `${kind}:${k}`;
     if (jobs.has(key)) return jobs.get(key);
     const outDir = path.join(dir, kind);
@@ -264,7 +309,7 @@ async function cmdServe([id]) {
         path.join(outDir, '%06d.jpg'),
       ]);
       if (r.code !== 0) throw new Error(r.stderr.trim() || 'ffmpeg failed');
-    });
+    }, low);
     jobs.set(key, job);
     job.catch(() => jobs.delete(key));
     return job;
@@ -280,6 +325,14 @@ async function cmdServe([id]) {
     ]));
     if (r.code !== 0 || !fs.existsSync(out)) throw new Error(`Could not export frame ${i}: ${r.stderr.trim()}`);
     return out;
+  }
+
+  async function annotate(frameFile, overlayFile, out) {
+    const r = await limit(() => run(FFMPEG, [
+      '-v', 'error', '-nostdin', '-i', frameFile, '-i', overlayFile,
+      '-filter_complex', '[1:v][0:v]scale2ref[o][f];[f][o]overlay=format=auto', '-frames:v', '1', '-y', out,
+    ]));
+    return r.code === 0 && fs.existsSync(out) ? out : null;
   }
 
   function startProxy() {
@@ -308,62 +361,90 @@ async function cmdServe([id]) {
     return { marked: [...new Set(marked)], before, after };
   }
 
-  async function finish(status, body) {
-    if (finished) return;
-    finished = true;
-    let md;
+  // Comments reach the agent in parts while the review stays open.
+  // Each part is a file that the wait command prints once.
+  async function writePart(body) {
     const comments = (body?.comments || [])
       .map((c) => ({
         start: Math.max(0, Math.min(N - 1, Math.round(Math.min(c.start, c.end)))),
         end: Math.max(0, Math.min(N - 1, Math.round(Math.max(c.start, c.end)))),
         text: String(c.text || '').trim(),
+        shapes: cleanShapes(c.shapes),
+        overlay: typeof c.overlay === 'string' && c.overlay.startsWith(PNG_PREFIX) ? c.overlay.slice(PNG_PREFIX.length) : null,
       }))
       .sort((a, b) => a.start - b.start || a.end - b.end);
     const note = String(body?.note || '').trim();
+    const newNote = note && note !== sentNote ? note : '';
+    if (comments.length === 0 && !newNote) return 0;
 
-    if (status === 'submitted') {
-      const plan = comments.map((c) => ({ ...c, ...pickFrames(c) }));
-      const all = new Set();
-      for (const p of plan) for (const i of [...p.marked, p.before, p.after]) if (i != null) all.add(i);
-      const files = new Map();
-      try {
-        await Promise.all([...all].map(async (i) => files.set(i, await exportPng(i))));
-      } catch (error) {
-        finished = false;
-        throw error;
+    const plan = comments.map((c, n) => ({ ...c, ...pickFrames(c), number: sent.length + n + 1 }));
+    const all = new Set();
+    for (const p of plan) for (const i of [...p.marked, p.before, p.after]) if (i != null) all.add(i);
+    const files = new Map();
+    await Promise.all([...all].map(async (i) => files.set(i, await exportPng(i))));
+    const ref = (i) => `frame ${i} @ ${fmtTime(meta.times[i])}: ${files.get(i)}`;
+    await Promise.all(plan.map(async (p) => {
+      p.annotated = new Map();
+      if (!p.shapes.length || !p.overlay) return;
+      const overlayFile = path.join(dir, 'frames', `drawing-${p.number}.png`);
+      await fsp.writeFile(overlayFile, Buffer.from(p.overlay, 'base64'));
+      await Promise.all(p.marked.map(async (i) => {
+        const out = await annotate(files.get(i), overlayFile, path.join(dir, 'frames', `frame-${pad(i)}-drawing-${p.number}.png`));
+        if (out) p.annotated.set(i, out);
+      }));
+    }));
+
+    parts++;
+    const lines = [
+      `# Videoscope review, part ${parts}`,
+      '',
+      `Video: ${meta.video}`,
+      `Format: ${meta.width}x${meta.height}, ${N} frames, ${meta.duration.toFixed(3)} s, ~${meta.fps.toFixed(2)} fps. Frame numbers are 0-based, times are relative to the first frame.`,
+      'Images are full-resolution PNGs. Look at every marked image before acting on the comments. Before/after frames are context for comparison.',
+    ];
+    if (plan.some((p) => p.shapes.length)) lines.push('Annotated images are the marked frame with the user\'s drawing on top. They show where to look. Use the marked image for the real pixels. Shape coordinates are frame pixels from the top-left corner.');
+    if (newNote) lines.push('', '## General note', '', newNote);
+    for (const p of plan) {
+      const span = p.start === p.end
+        ? `Frame ${p.start} @ ${fmtTime(meta.times[p.start])}`
+        : `Frames ${p.start}-${p.end} @ ${fmtTime(meta.times[p.start])}-${fmtTime(meta.times[p.end])} (${p.end - p.start + 1} frames${p.end - p.start + 1 > 6 ? ', 6 sampled below' : ''})`;
+      lines.push('', `## ${p.number}. ${span}`, '', p.text ? p.text.split('\n').map((l) => `> ${l}`).join('\n') : p.shapes.length ? '> (no text, see the drawing)' : '> (no comment)', '');
+      if (p.shapes.length) lines.push(`The user drew on ${p.start === p.end ? 'this frame' : 'these frames'}: ${p.shapes.map(describeShape).join('; ')}.`, '');
+      for (const i of p.marked) {
+        lines.push(`- marked ${ref(i)}`);
+        if (p.annotated.has(i)) lines.push(`- annotated frame ${i}: ${p.annotated.get(i)}`);
       }
-      const ref = (i) => `frame ${i} @ ${fmtTime(meta.times[i])}: ${files.get(i)}`;
-
-      const lines = [
-        'STATUS: submitted',
-        '# Videoscope review',
-        '',
-        `Video: ${meta.video}`,
-        `Format: ${meta.width}x${meta.height}, ${N} frames, ${meta.duration.toFixed(3)} s, ~${meta.fps.toFixed(2)} fps. Frame numbers are 0-based, times are relative to the first frame.`,
-        'Images are full-resolution PNGs. Look at every marked image before acting on the comments. Before/after frames are context for comparison.',
-      ];
-      if (note) lines.push('', '## General note', '', note);
-      plan.forEach((p, n) => {
-        const span = p.start === p.end
-          ? `Frame ${p.start} @ ${fmtTime(meta.times[p.start])}`
-          : `Frames ${p.start}-${p.end} @ ${fmtTime(meta.times[p.start])}-${fmtTime(meta.times[p.end])} (${p.end - p.start + 1} frames${p.end - p.start + 1 > 6 ? ', 6 sampled below' : ''})`;
-        lines.push('', `## ${n + 1}. ${span}`, '', p.text ? p.text.split('\n').map((l) => `> ${l}`).join('\n') : '> (no comment)', '');
-        for (const i of p.marked) lines.push(`- marked ${ref(i)}`);
-        if (p.before != null) lines.push(`- before ${ref(p.before)}`);
-        if (p.after != null) lines.push(`- after ${ref(p.after)}`);
-      });
-      if (plan.length === 0 && !note) lines.push('', 'The user sent the review without comments.');
-      md = lines.join('\n') + '\n';
-    } else if (status === 'cancelled') {
-      md = 'STATUS: cancelled\nThe user closed the review without sending it.\n';
-    } else {
-      md = `STATUS: expired\nThe review page was left idle for ${IDLE_LIMIT_MS / 3600000} hours and the server stopped.\n`;
+      if (p.before != null) lines.push(`- before ${ref(p.before)}`);
+      if (p.after != null) lines.push(`- after ${ref(p.after)}`);
     }
-    await fsp.writeFile(path.join(dir, 'result.md'), md);
-    await fsp.writeFile(path.join(dir, 'result.json'), JSON.stringify({ status, comments, note }, null, 2));
-    setTimeout(() => process.exit(0), 1500);
-    return md;
+    const file = path.join(dir, `part-${String(parts).padStart(3, '0')}.md`);
+    await fsp.writeFile(`${file}.tmp`, lines.join('\n') + '\n');
+    await fsp.rename(`${file}.tmp`, file);
+    sent.push(...comments.map(({ overlay, ...c }) => c));
+    if (newNote) sentNote = newNote;
+    return comments.length;
   }
+
+  async function close(status) {
+    if (finished) return;
+    finished = true;
+    const md = {
+      finished: `STATUS: finished\nThe user finished the review. No further comments. ${sent.length} ${sent.length === 1 ? 'comment was' : 'comments were'} sent in total.\n`,
+      cancelled: 'STATUS: cancelled\nThe user closed the review without sending it.\n',
+      expired: `STATUS: expired\nThe review page was left idle for ${IDLE_LIMIT_MS / 3600000} hours and the server stopped.\n`,
+    }[status];
+    await fsp.writeFile(path.join(dir, 'result.md'), md);
+    await fsp.writeFile(path.join(dir, 'result.json'), JSON.stringify({ status, comments: sent, note: sentNote }, null, 2));
+    setTimeout(() => process.exit(0), 1500);
+  }
+
+  // One send at a time keeps part numbers and comment numbers in order.
+  let chain = Promise.resolve();
+  const inOrder = (fn) => {
+    const run = chain.then(fn);
+    chain = run.catch(() => {});
+    return run;
+  };
 
   function sendFile(req, res, file, type, cache = 'no-cache') {
     let stat;
@@ -403,7 +484,7 @@ async function cmdServe([id]) {
     let data = '';
     req.on('data', (d) => {
       data += d;
-      if (data.length > 5e6) req.destroy();
+      if (data.length > 60e6) req.destroy();
     });
     req.on('end', () => {
       try {
@@ -423,13 +504,16 @@ async function cmdServe([id]) {
         sendFile(req, res, path.join(HERE, 'ui.html'), 'text/html; charset=utf-8');
       } else if (req.method === 'GET' && url.pathname === '/api/meta') {
         const { seek, video, ...pub } = meta;
-        json(res, 200, { ...pub, path: video, playback, finished });
+        json(res, 200, { ...pub, path: video, playback, finished, sent: sent.length });
       } else if (req.method === 'GET' && url.pathname === '/api/frame') {
         const i = Number(url.searchParams.get('i'));
         const kind = url.searchParams.get('kind') === 'thumb' ? 'thumb' : 'full';
         if (!Number.isInteger(i) || i < 0 || i >= N) return json(res, 400, { error: 'bad frame index' });
         const file = path.join(dir, kind, `${pad(i)}.jpg`);
-        if (!fs.existsSync(file)) await ensureChunk(Math.floor(i / CHUNK), kind);
+        const k = Math.floor(i / CHUNK);
+        // A chunk that is still being written has files that are not complete yet.
+        if (jobs.has(`${kind}:${k}`) || !fs.existsSync(file)) await ensureChunk(k, kind);
+        for (const near of [k + 1, k - 1]) if (near >= 0 && near * CHUNK < N) ensureChunk(near, kind, true).catch(() => {});
         if (!fs.existsSync(file)) return json(res, 500, { error: `frame ${i} could not be decoded` });
         sendFile(req, res, file, 'image/jpeg', 'max-age=86400');
       } else if (req.method === 'GET' && url.pathname === '/video') {
@@ -444,13 +528,17 @@ async function cmdServe([id]) {
       } else if (req.method === 'POST' && url.pathname === '/api/proxy') {
         if (playback === 'original') startProxy();
         json(res, 200, { playback });
-      } else if (req.method === 'POST' && url.pathname === '/api/submit') {
-        if (finished) return json(res, 409, { error: 'Review was already sent.' });
+      } else if (req.method === 'POST' && (url.pathname === '/api/send' || url.pathname === '/api/finish')) {
         const body = await readBody(req);
-        const md = await finish('submitted', body);
-        json(res, 200, { ok: true, markdown: md });
+        const last = url.pathname === '/api/finish';
+        await inOrder(async () => {
+          if (finished) return json(res, 409, { error: 'The review is already closed.' });
+          const count = await writePart(body);
+          if (last) await close('finished');
+          json(res, 200, { ok: true, count, sent: sent.length });
+        });
       } else if (req.method === 'POST' && url.pathname === '/api/cancel') {
-        await finish('cancelled');
+        await inOrder(() => close('cancelled'));
         json(res, 200, { ok: true });
       } else {
         res.writeHead(404).end();
@@ -474,7 +562,7 @@ async function cmdServe([id]) {
   });
 
   setInterval(() => {
-    if (!finished && Date.now() - lastSeen > IDLE_LIMIT_MS) finish('expired');
+    if (!finished && Date.now() - lastSeen > IDLE_LIMIT_MS) inOrder(() => close('expired'));
   }, 60000).unref();
 }
 
