@@ -59,16 +59,13 @@ The agent starts a session, posts a link, and waits. Open the link and mark fram
 
 | Key | Action |
 | --- | --- |
-| Space | Play / pause |
-| J / K / L | Play backwards, stop, play |
-| ← → (`,` `.`) | Previous / next frame, Alt for 10 |
-| Shift + ← → | Select a range of frames |
-| C | Comment on the current frame, ⌘/Ctrl+Enter closes it |
-| I / O | Start / end the open comment at the current frame |
-| R / E / A / P | Rectangle, ellipse, arrow, pen. ⌘/Ctrl+Z undoes a shape |
-| Esc | Drop the drawing tool, then close the comment |
-| [ / ] | Previous / next comment |
-| Z | Zoom: fit, 100%, 200% |
+| Space, J / K / L | Play / pause, play backwards, stop, play |
+| ← → | Previous / next frame, Alt for 10, Shift to select a range |
+| C | Comment on the current frame or range |
+| R / E / A / P | Rectangle, ellipse, arrow, pen |
+| ⌘/Ctrl + Enter | Send. Add Shift to finish |
+
+Press `?` in the review for the full list.
 
 ### CLI
 
@@ -78,17 +75,13 @@ node skills/videoscope/scripts/videoscope.mjs wait <session> [--timeout SECONDS]
 node skills/videoscope/scripts/videoscope.mjs stop <session>
 ```
 
-Sessions live in `$TMPDIR/videoscope-<uid>/<session>`, readable only by you (override with `VIDEOSCOPE_HOME`). Sessions older than 7 days are deleted on the next `start`. The server exits after the review is finished, cancelled, stopped, or has had no requests from an open page for 6 hours. Each `wait` call prints the next part of the review that has not been printed yet.
+Sessions live in `$TMPDIR/videoscope-<uid>/<session>` (override with `VIDEOSCOPE_HOME`) and are deleted after 7 days.
 
 ## Privacy and security
 
-- Everything runs on your machine. Videoscope makes no outbound network requests, has no telemetry, and has no dependencies beyond Node.js built-ins and your local ffmpeg.
-- The review UI is a single self-contained page and loads nothing from the internet.
-- The video, extracted frames and comments stay in the session directory (`$TMPDIR/videoscope` or `VIDEOSCOPE_HOME`). The only thing that leaves it is the review text and PNG paths your agent reads, so they go wherever your agent sends its context.
-- The server binds to 127.0.0.1 by default and is reachable only from your machine.
-- Every review URL contains a random token. Requests without it get a 404, so other web pages and other local users cannot read the video or send comments to your agent.
-- The server also rejects requests with a foreign `Host` or `Origin` header and POSTs that are not JSON, which blocks DNS rebinding and cross-site form posts.
-- `--host 0.0.0.0` exposes the review to your network over plain HTTP. Anyone who gets the URL can open the video and send comments, which reach your agent as instructions. Use it only on networks you trust.
+- Everything runs locally: no outbound requests, no telemetry, no dependencies beyond Node.js and ffmpeg. Extracted frames and comments stay in the private session directory, and only the review text and PNG paths reach your agent.
+- The server binds to 127.0.0.1 and every review URL carries a random token. It also rejects foreign `Host` / `Origin` headers and non-JSON POSTs, which blocks other local users, other web pages and DNS rebinding.
+- `--host 0.0.0.0` exposes the review to your network over plain HTTP. Anyone with the URL can open the video and send comments, which reach your agent as instructions. Use it only on networks you trust.
 
 ## Development
 
