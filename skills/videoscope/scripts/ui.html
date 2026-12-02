@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Videoscope</title>
+<style>
+:root {
+  --bg: #0e1014; --panel: #161920; --panel2: #1d212a; --border: #2a2f3b;
+  --text: #e7e9ee; --muted: #8c94a8; --accent: #5b9dff; --accent-weak: rgba(91,157,255,.22);
+  --mark: #ffb648; --mark-weak: rgba(255,182,72,.35); --danger: #ff6b6b; --ok: #4ad295;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; display: grid; grid-template-rows: auto 1fr; overflow: hidden; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: #3b4252; background: #232835; }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.primary:hover:not(:disabled) { background: #74acff; }
+button.icon { padding: 5px 8px; min-width: 32px; }
+kbd { font: 11px ui-monospace, Menlo, monospace; background: var(--panel2); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
+.mono { font-family: ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+
+header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--panel); min-width: 0; }
+header .title { font-weight: 600; white-space: nowrap; }
+header .file { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+header .actions { display: flex; gap: 8px; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0; }
+.left { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.stage { flex: 1; min-height: 160px; position: relative; background: #000; overflow: hidden; }
+.stage video, .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.stage.zoomed { overflow: auto; }
+.stage.zoomed video, .stage.zoomed img { position: absolute; inset: auto; left: 0; top: 0; max-width: none; height: auto; object-fit: initial; }
+.stage .badge { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,.65); padding: 3px 8px; border-radius: 5px; font-size: 12px; pointer-events: none; z-index: 2; }
+.stage .badge.right { left: auto; right: 10px; }
+.stage .error { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--danger); z-index: 3; text-align: center; padding: 20px; }
+
+.transport { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+.transport .readout { display: flex; align-items: center; gap: 6px; margin-left: 6px; }
+.transport input[type=number] { width: 76px; background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; }
+.transport select { background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; }
+.transport .spacer { flex: 1; }
+.chip { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--accent-weak); color: #cfe0ff; }
+
+.timeline { position: relative; height: 34px; margin: 0 12px 6px; cursor: pointer; touch-action: none; }
+.timeline .track { position: absolute; left: 0; right: 0; top: 14px; height: 6px; background: var(--panel2); border-radius: 3px; }
+.timeline .sel { position: absolute; top: 8px; height: 18px; background: var(--accent-weak); border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+.timeline .mark { position: absolute; top: 10px; height: 14px; min-width: 3px; background: var(--mark); border-radius: 2px; opacity: .9; }
+.timeline .playhead { position: absolute; top: 2px; bottom: 2px; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+
+.strip { display: flex; gap: 4px; padding: 6px 12px 10px; background: var(--panel); border-top: 1px solid var(--border); overflow: hidden; justify-content: center; }
+.thumb { position: relative; flex: 0 0 auto; height: 74px; border: 2px solid transparent; border-radius: 5px; overflow: hidden; cursor: pointer; background: #000; }
+.thumb img { height: 100%; display: block; }
+.thumb span { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; text-align: center; background: rgba(0,0,0,.6); }
+.thumb.current { border-color: #fff; }
+.thumb.inrange { border-color: var(--accent); }
+.thumb.current.inrange { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+.thumb.marked::after { content: ""; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--mark); }
+.thumb.empty { visibility: hidden; }
+
+aside { border-left: 1px solid var(--border); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+aside section { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+aside h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
+textarea { width: 100%; resize: vertical; background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 7px 8px; min-height: 64px; }
+textarea:focus, input:focus, select:focus { outline: none; border-color: var(--accent); }
+.target { font-weight: 600; margin-bottom: 6px; }
+.row { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+.list { flex: 1; overflow: auto; padding: 4px 0; min-height: 80px; }
+.item { padding: 8px 14px; border-left: 3px solid transparent; cursor: pointer; }
+.item:hover { background: var(--panel2); }
+.item.active { border-left-color: var(--mark); background: var(--panel2); }
+.item .head { display: flex; align-items: center; gap: 6px; }
+.item .head b { color: var(--mark); }
+.item .head .tools { margin-left: auto; display: flex; gap: 4px; opacity: 0; }
+.item:hover .tools, .item.active .tools { opacity: 1; }
+.item .head .tools button { padding: 1px 6px; font-size: 12px; }
+.item .text { white-space: pre-wrap; word-break: break-word; margin-top: 2px; }
+.empty-list { padding: 10px 14px; color: var(--muted); }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12px; color: var(--muted); }
+
+.overlay { position: fixed; inset: 0; background: rgba(6,8,12,.82); display: flex; align-items: center; justify-content: center; z-index: 10; }
+.overlay .box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 22px 26px; max-width: 420px; text-align: center; }
+.overlay h2 { margin: 0 0 6px; font-size: 18px; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--danger); color: #fff; padding: 8px 14px; border-radius: 6px; z-index: 11; max-width: 80vw; }
+[hidden] { display: none !important; }
+
+@media (max-width: 900px) {
+  body { overflow: auto; }
+  main { grid-template-columns: 1fr; }
+  .stage { min-height: 45vh; }
+  aside { border-left: 0; border-top: 1px solid var(--border); }
+  header .file { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <span class="title">Videoscope</span>
+  <span class="file" id="file"></span>
+  <div class="actions">
+    <button id="cancelBtn" title="Close the review without sending">Cancel</button>
+    <button id="sendBtn" class="primary" disabled>Send to agent</button>
+  </div>
+</header>
+<main>
+  <div class="left">
+    <div class="stage" id="stage">
+      <video id="video" muted playsinline preload="auto"></video>
+      <img id="frame" alt="">
+      <div class="badge" id="modeBadge">Exact frame</div>
+      <div class="badge right" id="zoomBadge" hidden></div>
+      <div class="error" id="stageError" hidden></div>
+    </div>
+    <div class="transport">
+      <button class="icon" id="playBtn" title="Play / pause (Space)">▶</button>
+      <button class="icon" id="back10" title="Back 10 frames (Shift+←)">«</button>
+      <button class="icon" id="back1" title="Previous frame (←)">‹</button>
+      <button class="icon" id="fwd1" title="Next frame (→)">›</button>
+      <button class="icon" id="fwd10" title="Forward 10 frames (Shift+→)">»</button>
+      <div class="readout">
+        <span class="muted">Frame</span>
+        <input type="number" id="frameInput" min="0" class="mono">
+        <span class="muted mono" id="total"></span>
+        <span class="mono" id="time"></span>
+        <span class="muted mono" id="delta" title="Time since previous frame"></span>
+      </div>
+      <span class="spacer"></span>
+      <span class="chip" id="selChip" hidden></span>
+      <button id="inBtn" title="Set range start (I)">In</button>
+      <button id="outBtn" title="Set range end (O)">Out</button>
+      <select id="speed" title="Playback speed">
+        <option value="0.1">0.1×</option>
+        <option value="0.25">0.25×</option>
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="2">2×</option>
+      </select>
+      <button id="zoomBtn" title="Zoom: fit / 100% / 200% (Z)">Fit</button>
+    </div>
+    <div class="timeline" id="timeline">
+      <div class="track"></div>
+      <div id="marks"></div>
+      <div class="sel" id="sel" hidden></div>
+      <div class="playhead" id="playhead"></div>
+    </div>
+    <div class="strip" id="strip"></div>
+  </div>
+  <aside>
+    <section>
+      <h3><span id="composerTitle">New comment</span><span class="muted" style="text-transform:none;letter-spacing:0">⌘/Ctrl+Enter</span></h3>
+      <div class="target" id="target"></div>
+      <textarea id="text" placeholder="What is wrong in this frame?"></textarea>
+      <div class="row">
+        <button class="primary" id="addBtn">Add comment</button>
+        <button id="cancelEditBtn" hidden>Cancel edit</button>
+        <button id="clearSelBtn" hidden title="Clear range (Esc)">Clear range</button>
+      </div>
+    </section>
+    <h3 style="padding:12px 14px 0;margin:0"><span>Comments</span><span id="count" class="muted"></span></h3>
+    <div class="list" id="list"></div>
+    <section style="border-top:1px solid var(--border)">
+      <h3>General note</h3>
+      <textarea id="note" placeholder="Optional context for the whole recording" style="min-height:48px"></textarea>
+    </section>
+    <section>
+      <h3>Keys</h3>
+      <div class="keys">
+        <span><kbd>Space</kbd></span><span>Play / pause</span>
+        <span><kbd>←</kbd> <kbd>→</kbd></span><span>Step 1 frame (<kbd>Shift</kbd> 10)</span>
+        <span><kbd>I</kbd> <kbd>O</kbd></span><span>Range start / end, <kbd>Esc</kbd> clears</span>
+        <span><kbd>C</kbd></span><span>Write a comment</span>
+        <span><kbd>[</kbd> <kbd>]</kbd></span><span>Previous / next comment</span>
+        <span><kbd>Z</kbd></span><span>Zoom</span>
+      </div>
+    </section>
+  </aside>
+</main>
+<div class="overlay" id="overlay" hidden><div class="box"><h2 id="overlayTitle"></h2><div class="muted" id="overlayText"></div></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const els = {
+  stage: $('stage'), video: $('video'), img: $('frame'), modeBadge: $('modeBadge'), zoomBadge: $('zoomBadge'), stageError: $('stageError'),
+  playBtn: $('playBtn'), frameInput: $('frameInput'), total: $('total'), time: $('time'), delta: $('delta'),
+  selChip: $('selChip'), speed: $('speed'), zoomBtn: $('zoomBtn'), timeline: $('timeline'), marks: $('marks'),
+  sel: $('sel'), playhead: $('playhead'), strip: $('strip'), target: $('target'), text: $('text'),
+  addBtn: $('addBtn'), cancelEditBtn: $('cancelEditBtn'), clearSelBtn: $('clearSelBtn'), composerTitle: $('composerTitle'),
+  list: $('list'), count: $('count'), note: $('note'), sendBtn: $('sendBtn'), cancelBtn: $('cancelBtn'),
+};
+
+let M = null, N = 0, times = [];
+let cur = 0, selIn = null, selOut = null, comments = [], editingId = null, activeId = null;
+let playing = false, videoOk = false, zoom = 0, rafId = 0, emuTimer = 0, frameToken = 0, done = false;
+const STRIP_RADIUS = 7;
+const ZOOMS = [0, 1, 2];
+
+function store(key, value) { try { value === undefined ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
+const draftKey = () => `videoscope:${M.id}`;
+function saveDraft() { if (!done) store(draftKey(), { comments, note: els.note.value }); }
+
+function fmt(t) {
+  const ms = Math.round(t * 1000), m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`;
+}
+const clamp = (i) => Math.max(0, Math.min(N - 1, i));
+const frameUrl = (i, kind) => `api/frame?i=${i}&kind=${kind}`;
+
+function toast(msg) {
+  els.toast.textContent = msg; els.toast.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => (els.toast.hidden = true), 5000);
+}
+
+function frameAt(t) {
+  let lo = 0, hi = N - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (times[mid] <= t + 0.0005) lo = mid; else hi = mid - 1; }
+  return lo;
+}
+
+function selection() {
+  if (selIn == null && selOut == null) return null;
+  const a = selIn ?? cur, b = selOut ?? cur;
+  return [Math.min(a, b), Math.max(a, b)];
+}
+
+function showFrame(i) {
+  const token = ++frameToken;
+  const src = frameUrl(i, 'full');
+  const im = new Image();
+  im.onload = () => {
+    if (token !== frameToken || playing) return;
+    els.img.src = src; els.img.hidden = false; els.video.style.visibility = 'hidden';
+    els.modeBadge.textContent = 'Exact frame'; els.stageError.hidden = true;
+    applyZoom();
+  };
+  im.onerror = () => { if (token === frameToken) { els.stageError.textContent = `Could not decode frame ${i}.`; els.stageError.hidden = false; } };
+  im.src = src;
+  for (const j of [i + 1, i - 1, i + 2]) if (j >= 0 && j < N) new Image().src = frameUrl(j, 'full');
+}
+
+function go(i) {
+  if (playing) pause(false);
+  cur = clamp(i);
+  showFrame(cur);
+  render();
+}
+
+function play() {
+  if (playing || N < 2) return;
+  if (cur >= N - 1) cur = 0;
+  playing = true;
+  els.playBtn.textContent = '❚❚';
+  els.modeBadge.textContent = videoOk ? 'Playing (video)' : 'Playing (frames)';
+  if (videoOk) {
+    const v = els.video;
+    v.playbackRate = Number(els.speed.value);
+    const startPlayback = () => {
+      if (!playing) return;
+      v.style.visibility = 'visible'; els.img.hidden = true;
+      v.play().catch(() => pause(true));
+      const tick = () => {
+        if (!playing) return;
+        const i = frameAt(v.currentTime);
+        if (i !== cur) { cur = i; render(true); }
+        if (v.ended) { cur = N - 1; pause(true); return; }
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    };
+    v.addEventListener('seeked', startPlayback, { once: true });
+    v.currentTime = times[cur] + 0.001;
+  } else {
+    let last = performance.now();
+    let pos = times[cur];
+    const step = () => {
+      if (!playing) return;
+      const now = performance.now();
+      pos += ((now - last) / 1000) * Number(els.speed.value); last = now;
+      const i = frameAt(pos);
+      if (i >= N - 1) { cur = N - 1; pause(true); return; }
+      if (i !== cur) {
+        cur = i; render(true);
+        const im = new Image(); im.onload = () => { if (playing) { els.img.src = im.src; els.img.hidden = false; } }; im.src = frameUrl(i, 'full');
+      }
+      emuTimer = setTimeout(step, 33);
+    };
+    step();
+  }
+}
+
+function pause(show = true) {
+  if (!playing) return;
+  playing = false;
+  cancelAnimationFrame(rafId); clearTimeout(emuTimer);
+  els.playBtn.textContent = '▶';
+  if (videoOk) { els.video.pause(); cur = frameAt(els.video.currentTime); }
+  if (show) { showFrame(cur); render(); }
+}
+
+function applyZoom() {
+  const z = ZOOMS[zoom];
+  els.stage.classList.toggle('zoomed', z > 0);
+  els.zoomBtn.textContent = z ? `${z * 100}%` : 'Fit';
+  els.zoomBadge.hidden = !z; els.zoomBadge.textContent = z ? `${z * 100}%` : '';
+  const dpr = window.devicePixelRatio || 1;
+  for (const el of [els.img, els.video]) {
+    el.style.width = z ? `${(M.width * z) / dpr}px` : '';
+  }
+}
+
+function pct(i) { return N > 1 ? (i / (N - 1)) * 100 : 0; }
+
+function render(light = false) {
+  els.frameInput.value = cur;
+  els.time.textContent = fmt(times[cur]);
+  els.delta.textContent = cur > 0 ? `+${((times[cur] - times[cur - 1]) * 1000).toFixed(1)} ms` : '';
+  els.playhead.style.left = pct(cur) + '%';
+  const sel = selection();
+  els.sel.hidden = !sel;
+  if (sel) { els.sel.style.left = pct(sel[0]) + '%'; els.sel.style.width = `calc(${pct(sel[1]) - pct(sel[0])}% + 2px)`; }
+  els.selChip.hidden = !sel;
+  if (sel) els.selChip.textContent = `Range ${sel[0]}–${sel[1]} (${sel[1] - sel[0] + 1})`;
+  els.clearSelBtn.hidden = !sel;
+  els.target.textContent = sel
+    ? `Frames ${sel[0]}–${sel[1]} · ${fmt(times[sel[0]])} – ${fmt(times[sel[1]])}`
+    : `Frame ${cur} · ${fmt(times[cur])}`;
+  renderStrip();
+  if (light) return;
+  renderMarks();
+  renderList();
+}
+
+function covered(i) { return comments.some((c) => i >= c.start && i <= c.end); }
+
+function renderStrip() {
+  const sel = selection();
+  [...els.strip.children].forEach((slot, k) => {
+    const i = cur + k - STRIP_RADIUS;
+    if (i < 0 || i >= N) { slot.classList.add('empty'); return; }
+    slot.classList.remove('empty');
+    slot.dataset.i = i;
+    const img = slot.firstChild;
+    const src = frameUrl(i, 'thumb');
+    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+    slot.lastChild.textContent = i;
+    slot.classList.toggle('current', i === cur);
+    slot.classList.toggle('inrange', !!sel && i >= sel[0] && i <= sel[1]);
+    slot.classList.toggle('marked', covered(i));
+  });
+}
+
+function renderMarks() {
+  els.marks.innerHTML = '';
+  for (const c of comments) {
+    const d = document.createElement('div');
+    d.className = 'mark';
+    d.style.left = pct(c.start) + '%';
+    d.style.width = `calc(${pct(c.end) - pct(c.start)}% + 3px)`;
+    d.title = `${c.start === c.end ? c.start : `${c.start}–${c.end}`}: ${c.text}`;
+    els.marks.appendChild(d);
+  }
+}
+
+function renderList() {
+  comments.sort((a, b) => a.start - b.start || a.end - b.end);
+  els.count.textContent = comments.length || '';
+  els.sendBtn.disabled = done || (!comments.length && !els.note.value.trim());
+  els.sendBtn.textContent = comments.length ? `Send ${comments.length} to agent` : 'Send to agent';
+  els.list.innerHTML = '';
+  if (!comments.length) {
+    els.list.innerHTML = '<div class="empty-list">No comments yet. Find the frame, press <kbd>C</kbd> and describe what is wrong. Use <kbd>I</kbd>/<kbd>O</kbd> to mark a range.</div>';
+    return;
+  }
+  comments.forEach((c, n) => {
+    const item = document.createElement('div');
+    item.className = 'item' + (c.id === activeId ? ' active' : '');
+    const span = c.start === c.end ? `#${c.start}` : `#${c.start}–${c.end}`;
+    item.innerHTML = `<div class="head"><b class="mono"></b><span class="muted mono"></span><span class="tools"><button data-a="edit">Edit</button><button data-a="del">Delete</button></span></div><div class="text"></div>`;
+    item.querySelector('b').textContent = `${n + 1}. ${span}`;
+    item.querySelector('.head .muted').textContent = fmt(times[c.start]);
+    item.querySelector('.text').textContent = c.text || '(no text)';
+    item.addEventListener('click', (e) => {
+      const a = e.target.dataset?.a;
+      if (a === 'del') { comments = comments.filter((x) => x.id !== c.id); if (editingId === c.id) cancelEdit(); saveDraft(); render(); return; }
+      if (a === 'edit') { startEdit(c); return; }
+      activeId = c.id; go(c.start);
+    });
+    els.list.appendChild(item);
+  });
+}
+
+function startEdit(c) {
+  editingId = c.id; activeId = c.id;
+  selIn = c.start; selOut = c.end;
+  els.text.value = c.text;
+  els.composerTitle.textContent = 'Edit comment';
+  els.addBtn.textContent = 'Save';
+  els.cancelEditBtn.hidden = false;
+  go(c.start);
+  els.text.focus();
+}
+
+function cancelEdit() {
+  editingId = null; selIn = selOut = null; els.text.value = '';
+  els.composerTitle.textContent = 'New comment';
+  els.addBtn.textContent = 'Add comment';
+  els.cancelEditBtn.hidden = true;
+  render();
+}
+
+function addComment() {
+  const text = els.text.value.trim();
+  const sel = selection() || [cur, cur];
+  if (!text && !confirm('Add a marker without text?')) return;
+  if (editingId) {
+    const c = comments.find((x) => x.id === editingId);
+    Object.assign(c, { start: sel[0], end: sel[1], text });
+  } else {
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    comments.push({ id, start: sel[0], end: sel[1], text });
+    activeId = id;
+  }
+  saveDraft();
+  cancelEdit();
+  els.text.blur();
+}
+
+function jumpComment(dir) {
+  const sorted = [...comments].sort((a, b) => a.start - b.start);
+  const next = dir > 0 ? sorted.find((c) => c.start > cur) : sorted.reverse().find((c) => c.start < cur);
+  if (next) { activeId = next.id; go(next.start); }
+}
+
+async function post(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  return data;
+}
+
+function finishUi(title, text) {
+  done = true;
+  pause(false);
+  store(draftKey(), undefined);
+  $('overlayTitle').textContent = title; $('overlayText').textContent = text;
+  $('overlay').hidden = false;
+}
+
+async function send() {
+  if (els.text.value.trim() && !confirm('The comment box has unsaved text. Send without it?')) return;
+  els.sendBtn.disabled = true; els.sendBtn.textContent = 'Exporting frames…';
+  try {
+    await post('api/submit', { comments: comments.map(({ start, end, text }) => ({ start, end, text })), note: els.note.value });
+    finishUi('Sent to the agent', 'The agent now has your comments and the marked frames. You can close this tab.');
+  } catch (e) {
+    toast(`Sending failed: ${e.message}`);
+    renderList();
+  }
+}
+
+async function cancelReview() {
+  if (!confirm('Close the review without sending anything to the agent?')) return;
+  try { await post('api/cancel'); finishUi('Review cancelled', 'Nothing was sent. You can close this tab.'); }
+  catch (e) { toast(`Cancel failed: ${e.message}`); }
+}
+
+function setupVideo() {
+  const v = els.video;
+  v.addEventListener('error', async () => {
+    if (!videoOk && M.playback !== 'original') return;
+    videoOk = false;
+    if (playing) pause(true);
+    if (M.playback === 'original') {
+      try { const r = await post('api/proxy'); M.playback = r.playback; } catch {}
+    }
+  });
+  v.addEventListener('loadeddata', () => { videoOk = true; });
+  if (M.playback === 'original' || M.playback === 'proxy') v.src = `video?v=${M.playback}`;
+}
+
+async function poll() {
+  try {
+    const r = await fetch('api/meta');
+    const m = await r.json();
+    if (m.playback !== M.playback) {
+      M.playback = m.playback;
+      if (m.playback === 'proxy') { videoOk = false; els.video.src = 'video?v=proxy'; }
+    }
+    if (m.finished && !done) finishUi('Review closed', 'This review was already sent or cancelled.');
+  } catch {
+    if (!done) toast('Lost connection to the Videoscope server.');
+  }
+}
+
+function setupTimeline() {
+  const seek = (e) => {
+    const r = els.timeline.getBoundingClientRect();
+    go(Math.round(((e.clientX - r.left) / r.width) * (N - 1)));
+  };
+  els.timeline.addEventListener('pointerdown', (e) => {
+    els.timeline.setPointerCapture(e.pointerId);
+    seek(e);
+    const move = (ev) => seek(ev);
+    const up = () => { els.timeline.removeEventListener('pointermove', move); els.timeline.removeEventListener('pointerup', up); };
+    els.timeline.addEventListener('pointermove', move);
+    els.timeline.addEventListener('pointerup', up);
+  });
+}
+
+function setupStrip() {
+  for (let k = 0; k < STRIP_RADIUS * 2 + 1; k++) {
+    const slot = document.createElement('div');
+    slot.className = 'thumb';
+    slot.innerHTML = '<img alt=""><span class="mono"></span>';
+    slot.addEventListener('click', () => go(Number(slot.dataset.i)));
+    els.strip.appendChild(slot);
+  }
+}
+
+function setIn() { selIn = cur; if (selOut != null && selOut < selIn) selOut = null; render(); }
+function setOut() { selOut = cur; if (selIn != null && selIn > selOut) selIn = null; render(); }
+function clearSel() { selIn = selOut = null; render(); }
+function cycleZoom() { zoom = (zoom + 1) % ZOOMS.length; applyZoom(); }
+
+function setupKeys() {
+  document.addEventListener('keydown', (e) => {
+    if (done) return;
+    const t = e.target;
+    const typing = t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type !== 'range');
+    if (typing) {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && t === els.text) { e.preventDefault(); addComment(); }
+      else if (e.key === 'Escape') t.blur();
+      return;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const step = e.shiftKey ? 10 : 1;
+    switch (e.key) {
+      case ' ': e.preventDefault(); playing ? pause() : play(); break;
+      case 'ArrowLeft': case ',': e.preventDefault(); go(cur - step); break;
+      case 'ArrowRight': case '.': e.preventDefault(); go(cur + step); break;
+      case 'Home': go(0); break;
+      case 'End': go(N - 1); break;
+      case 'i': case 'I': setIn(); break;
+      case 'o': case 'O': setOut(); break;
+      case 'Escape': editingId ? cancelEdit() : clearSel(); break;
+      case 'c': case 'C': case 'Enter': e.preventDefault(); pause(); els.text.focus(); break;
+      case '[': jumpComment(-1); break;
+      case ']': jumpComment(1); break;
+      case 'z': case 'Z': cycleZoom(); break;
+      default: return;
+    }
+  });
+}
+
+async function init() {
+  try {
+    M = await (await fetch('api/meta')).json();
+  } catch {
+    document.body.innerHTML = '<p style="padding:20px">Could not reach the Videoscope server.</p>';
+    return;
+  }
+  N = M.frameCount; times = M.times;
+  document.title = `Videoscope · ${M.name}`;
+  $('file').textContent = `${M.name} · ${M.width}×${M.height} · ${N} frames · ${M.fps ? M.fps.toFixed(2) + ' fps' : 'still'}`;
+  $('file').title = M.path;
+  els.total.textContent = `/ ${N - 1}`;
+  els.frameInput.max = N - 1;
+  if (M.finished) { finishUi('Review closed', 'This review was already sent or cancelled.'); return; }
+
+  const draft = load(draftKey());
+  if (draft) { comments = draft.comments || []; els.note.value = draft.note || ''; }
+
+  setupStrip(); setupTimeline(); setupKeys(); setupVideo();
+  els.playBtn.onclick = () => (playing ? pause() : play());
+  $('back10').onclick = () => go(cur - 10);
+  $('back1').onclick = () => go(cur - 1);
+  $('fwd1').onclick = () => go(cur + 1);
+  $('fwd10').onclick = () => go(cur + 10);
+  $('inBtn').onclick = setIn;
+  $('outBtn').onclick = setOut;
+  els.clearSelBtn.onclick = clearSel;
+  els.zoomBtn.onclick = cycleZoom;
+  els.frameInput.onchange = () => go(Number(els.frameInput.value) || 0);
+  els.speed.onchange = () => { if (playing && videoOk) els.video.playbackRate = Number(els.speed.value); };
+  els.addBtn.onclick = addComment;
+  els.cancelEditBtn.onclick = cancelEdit;
+  els.sendBtn.onclick = send;
+  els.cancelBtn.onclick = cancelReview;
+  els.note.oninput = () => { saveDraft(); renderList(); };
+  setInterval(poll, 20000);
+  go(0);
+}
+
+init();
+</script>
+</body>
+</html>
