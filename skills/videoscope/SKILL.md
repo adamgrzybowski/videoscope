@@ -12,7 +12,7 @@ Requires Node.js 18+ and `ffmpeg` 5.1+/`ffprobe` on PATH (or set `VIDEOSCOPE_FFM
 2. **Start:** `node "SCRIPT" start "/absolute/path/to/video.mov"`
    `STATUS: ready` prints `URL:` and `Session:`, and the server keeps running in the background. On `STATUS: error` show the error and the likely fix (for example installing ffmpeg), then stop.
 
-3. **Share the URL** exactly as printed (it contains an access token) as a clickable link and tell the user: **Send** gives you the comments so far and keeps the review open, **Finish** sends the rest and closes it. Also open the URL in a built-in browser if you have one (for example T3 Code's `preview_open`).
+3. **Share the URL** exactly as printed (it contains an access token) as a clickable link and tell the user: **Send** gives you the comments so far and keeps the review open, **Finish** sends the rest and closes it. If your harness has a built-in browser, also open the URL there.
 
 4. **Wait:** `node "SCRIPT" wait <session-id>`
    Blocks up to 9 minutes (`--timeout SECONDS`). Run it in the background if your harness notifies you when it ends, otherwise in the foreground with a command timeout above `--timeout` (lower `--timeout` if your harness cannot allow 9 minutes). First output line:
