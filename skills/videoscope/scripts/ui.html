@@ -348,7 +348,7 @@ let M = null, N = 0, times = [];
 let cur = 0, comments = [], activeId = null;
 let playing = false, playDir = 1, playToken = 0, rate = 1, videoOk = false, zoom = 0, rafId = 0, done = false;
 let settleTimer = 0, spinTimer = 0, thumbTimer = 0, pollTimer = 0, lastDir = 1;
-let tool = null, color = COLORS[0], ds = null, listSig = '', view = [0, 0], CELL = 24, sentNote = '', busy = false, offline = false, agentCount = 0;
+let tool = null, color = COLORS[0], ds = null, listSig = '', view = [0, 0], CELL = 24, sentNote = '', busy = false, closing = false, offline = false, agentCount = 0;
 let pointerIn = null;
 const loaded = new Set();
 const inflight = new Map();
@@ -357,6 +357,7 @@ const thumbs = new Map();
 function store(key, value) { try { value === undefined ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); } catch {} }
 function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
 const draftKey = () => `videoscope:${M.id}`;
+const normalize = (list) => (Array.isArray(list) ? list : []).map((c) => ({ ...c, text: String(c.text || ''), shapes: Array.isArray(c.shapes) ? c.shapes : [] })).filter((c) => !isEmpty(c));
 function saveDraft() { if (!done) store(draftKey(), { comments, note: els.note.value, sentNote }); }
 
 function fmt(t) {
@@ -710,6 +711,7 @@ function setupPalette() {
 function commitShape(s) {
   let c = active();
   if (!c || !inRange(c, cur)) c = newComment(false);
+  if (!c) { renderDraw(); return; }
   c.shapes.push(s);
   saveDraft();
   render();
@@ -787,7 +789,7 @@ function closeActive() {
 }
 
 function newComment(focus = true) {
-  if (done) return null;
+  if (done || closing) return null;
   if (playing) pause();
   closeActive();
   const c = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), start: cur, end: cur, text: '', shapes: [] };
@@ -816,6 +818,7 @@ function commentKey() {
 function setEdge(which) {
   const c = active();
   if (!c) { newComment(false); return; }
+  if (closing) return;
   if (which === 'start') { c.start = cur; if (c.end < cur) c.end = cur; }
   else { c.end = cur; if (c.start > cur) c.start = cur; }
   saveDraft();
@@ -827,6 +830,7 @@ function extend(dir) {
   if (playing) pause();
   let c = active();
   if (!c || !inRange(c, cur)) c = newComment(false);
+  if (!c) return;
   const anchor = cur === c.start ? c.end : c.start;
   const next = clamp(cur + dir);
   c.start = Math.min(anchor, next); c.end = Math.max(anchor, next);
@@ -1150,6 +1154,19 @@ function finishUi(title, text) {
   if (!els.overlay.open) els.overlay.showModal();
 }
 
+// Marks what the server says the agent has. The server skips comment ids it already has,
+// so a send retried after a reload, or made from a second tab, never reaches the agent twice.
+function markSent(r) {
+  let changed = false;
+  for (const c of comments) {
+    const num = r.numbers?.[c.id];
+    if (num && (!c.sent || c.num !== num)) { c.sent = true; c.num = num; changed = true; }
+  }
+  if (typeof r.note === 'string' && r.note !== sentNote) { sentNote = r.note; changed = true; }
+  if (Number.isInteger(r.sent)) agentCount = Math.max(agentCount, r.sent);
+  return changed;
+}
+
 // Sends what the agent does not have yet. With last set it also closes the review.
 async function send(last = false) {
   if (busy || done || offline) return;
@@ -1164,20 +1181,21 @@ async function send(last = false) {
     if (!ok) return;
   }
   busy = true;
+  // Finish closes the review, so anything typed or drawn after pressing it would be lost.
+  closing = last;
+  els.note.readOnly = last;
   render();
   const batch = unsent();
+  const note = els.note.value;
   const btn = last ? els.finishBtn : els.sendBtn;
   btn.textContent = batch.length ? 'Exporting frames…' : 'Sending…';
   try {
     const out = [];
     for (const c of batch) {
-      out.push({ start: c.start, end: c.end, text: c.text, shapes: c.shapes, overlay: c.shapes.length ? await overlayPng(c.shapes) : null });
+      out.push({ id: c.id, start: c.start, end: c.end, text: c.text, shapes: c.shapes, overlay: c.shapes.length ? await overlayPng(c.shapes) : null });
     }
-    const r = await post(last ? 'api/finish' : 'api/send', { comments: out, note: els.note.value });
-    const base = Number.isInteger(r.sent) ? r.sent - batch.length : agentCount;
-    batch.forEach((c, k) => { c.sent = true; c.num = base + k + 1; });
-    agentCount = base + batch.length;
-    sentNote = els.note.value.trim();
+    const r = await post(last ? 'api/finish' : 'api/send', { comments: out, note });
+    markSent(r);
     busy = false;
     els.finishBtn.textContent = 'Finish';
     render();
@@ -1189,7 +1207,7 @@ async function send(last = false) {
     saveDraft();
     toast(batch.length ? `Sent ${plural(batch.length, 'comment')} to the agent. Keep going, then press Finish.` : 'Sent the note to the agent.', { ok: true });
   } catch (e) {
-    busy = false;
+    busy = false; closing = false; els.note.readOnly = false;
     toast(`Sending failed: ${e.message}`);
   }
   els.finishBtn.textContent = 'Finish';
@@ -1236,8 +1254,9 @@ function schedulePoll() {
 
 async function poll() {
   try {
-    const r = await fetch('api/meta');
+    const r = await fetch('api/status');
     const m = await r.json();
+    if (!busy && !done && markSent(m)) { saveDraft(); render(); }
     if (offline) { offline = false; toast('Connection to the Videoscope server is back.', { ok: true }); updateSend(); }
     if (m.playback !== M.playback) {
       M.playback = m.playback;
@@ -1363,7 +1382,7 @@ async function init() {
 
   const draft = load(draftKey());
   if (draft) {
-    comments = (draft.comments || []).map((c) => ({ ...c, text: String(c.text || ''), shapes: Array.isArray(c.shapes) ? c.shapes : [] })).filter((c) => !isEmpty(c));
+    comments = normalize(draft.comments);
     els.note.value = draft.note || '';
     sentNote = draft.sentNote || '';
   }
@@ -1400,9 +1419,23 @@ async function init() {
     // A button focused by a mouse click would swallow Space and Enter. Keyboard activation keeps focus.
     if (e.detail > 0) e.target.closest?.('button')?.blur();
   });
+  // The tab in focus is the one being edited, so it only catches up with other tabs when it gains focus.
+  const follow = () => {
+    if (done || busy) return;
+    const d = load(draftKey());
+    if (!d) return;
+    comments = normalize(d.comments);
+    if (activeId && !comments.some((c) => c.id === activeId)) activeId = null;
+    els.note.value = d.note || '';
+    sentNote = d.sentNote || '';
+    agentCount = Math.max(agentCount, ...comments.map((c) => c.num || 0));
+    render();
+  };
+  window.addEventListener('storage', (e) => { if (e.key === draftKey() && !document.hasFocus()) follow(); });
+  window.addEventListener('focus', follow);
   updatePlaybackNote();
-  schedulePoll();
   go(0);
+  poll();
 }
 
 init();

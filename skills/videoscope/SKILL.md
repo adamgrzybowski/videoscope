@@ -1,53 +1,33 @@
 ---
 name: videoscope
-description: Opens a local web UI where the user steps through a video frame by frame, marks exact frames or frame ranges with comments, and sends them back to the agent as full-resolution PNGs. Use when the user shares a video or screen recording and asks for videoscope, or wants to point out specific frames, for example a glitch that is only visible on a few frames.
+description: Local web UI for frame-by-frame video review. The user marks frames or ranges with comments and drawings, and you get them as full-resolution PNGs. Use when the user shares a video or screen recording and asks for videoscope, or wants to point at specific frames, such as a glitch visible on only a few.
 ---
 
 # Videoscope
 
-The user reviews a video frame by frame in the browser and marks what matters. You get their comments plus the exact frames as images.
+Requires Node.js 18+ and `ffmpeg` 5.1+/`ffprobe` on PATH (or set `VIDEOSCOPE_FFMPEG` / `VIDEOSCOPE_FFPROBE` to their paths). `SCRIPT` is the absolute path of `scripts/videoscope.mjs` in this skill's directory.
 
-Requirements: Node.js 18+ and `ffmpeg`/`ffprobe` on PATH (or `VIDEOSCOPE_FFMPEG` / `VIDEOSCOPE_FFPROBE` set to their paths).
+1. **Video path.** Use only a path the user gave you (typed, pasted or attached). Never search folders for a video. No path: ask and stop.
 
-`SCRIPT` below is `scripts/videoscope.mjs` inside this skill's directory. Always use its absolute path.
+2. **Start:** `node "SCRIPT" start "/absolute/path/to/video.mov"`
+   `STATUS: ready` prints `URL:` and `Session:`, and the server keeps running in the background. On `STATUS: error` show the error and the likely fix (for example installing ffmpeg), then stop.
 
-## Steps
+3. **Share the URL** exactly as printed (it contains an access token) as a clickable link and tell the user: **Send** gives you the comments so far and keeps the review open, **Finish** sends the rest and closes it. Also open the URL in a built-in browser if you have one (for example T3 Code's `preview_open`).
 
-1. **Get the video path from the user's message.** Use only a path the user gave you (typed, pasted, or an attachment path). Never search Downloads, Desktop, or other folders for a video. If there is no path, ask for one and stop.
+4. **Wait:** `node "SCRIPT" wait <session-id>`
+   Blocks up to 9 minutes (`--timeout SECONDS`). Run it in the background if your harness notifies you when it ends, otherwise in the foreground with a command timeout above `--timeout` (lower `--timeout` if your harness cannot allow 9 minutes). First output line:
+   - `waiting`: run `wait` again, as often as needed. Do not restart the session.
+   - `submitted`: one part follows and more may come. If you can wait in the background, start `wait` again now, then work on this part. Otherwise work on it first, then run `wait`. When a later part arrives, finish your current step, then take it into account.
+   - `finished`: last comments follow, if any. Do not wait again.
+   - `cancelled`, `expired`, `stopped`: tell the user and ask how to continue. Parts already received still apply.
+   - `error`: show the error text.
 
-2. **Start a session:**
+   Do not wrap up (summary, commit, pull request) before `finished`.
 
-   ```bash
-   node "SCRIPT" start "/absolute/path/to/video.mov"
-   ```
+5. **Use the review.** A part can hold a general note and comments with frame numbers, timestamps and PNG paths. Numbering continues across parts.
+   - Open every image before acting. Text alone is not enough. `annotated` is the frame with the user's drawing, so open it first and show it when you discuss the frame. `marked` is the same frame without the drawing, for the real pixels. If a drawing has no `annotated` image, use the listed shape coordinates.
+   - `before`/`after` are the frames just outside the marked range, for spotting what changed.
+   - Ranges over 6 frames are sampled to 6. Ask the user if you need another frame.
+   - Cite frames as "frame 142 @ 00:02.367".
 
-   It prints `STATUS: ready` with a `URL:` and a `Session:` id, then returns right away (the server keeps running in the background).
-   If it prints `STATUS: error`, show the user the error text and the likely fix (for example installing ffmpeg), and stop.
-
-3. **Give the user the link.** Put the URL in your message as a clickable link. Tell them that **Send** hands you the comments made so far while the review stays open, and **Finish** closes it. If your environment has a built-in browser tool (for example T3 Code's `preview_open`), also open the URL there.
-
-4. **Wait for the review:**
-
-   ```bash
-   node "SCRIPT" wait <session-id>
-   ```
-
-   - It blocks for up to 9 minutes (`--timeout SECONDS` to change).
-   - If your harness can run commands in the background and notify you when they finish, run it that way. Otherwise run it in the foreground with a timeout above 9 minutes.
-   - The first line of output is the status:
-     - `STATUS: waiting`: nothing new yet. Run the same `wait` command again. Do not restart the session.
-     - `STATUS: submitted`: one part of the review is in the rest of the output, and the review is still open. Start working on these comments now, and run the same `wait` command again right away (in the background if you can) to receive the rest.
-     - `STATUS: finished`: the user closed the review. Any last comments are in the rest of the output. Do not run `wait` again.
-     - `STATUS: cancelled` or `STATUS: expired`: tell the user, and ask how to continue.
-     - `STATUS: error`: show the error to the user.
-
-   When a new part arrives while you are working, finish the step you are on, then take the new comments into account. They may change how you read earlier ones. Do not wrap up (final summary, commit, pull request) before `STATUS: finished`.
-
-5. **Use the review.** Each part lists its comments with frame number, timestamp and PNG paths. Comment numbers continue across parts:
-   - Open every `marked` image before you act on the comments. Images are the ground truth. Do not guess from the text alone.
-   - `annotated` images are the marked frame with the user's drawing on top. They show where to look. Use the `marked` image for the real pixels.
-   - `before` and `after` frames are context. Compare them with the marked frames to see what changed.
-   - Long ranges are sampled to 6 frames. If you need a specific frame, ask the user.
-   - Refer to frames by number and timestamp when you talk about them (for example "frame 142 @ 00:02.367").
-
-To stop a session early: `node "SCRIPT" stop <session-id>`.
+Stop early: `node "SCRIPT" stop <session-id>`.

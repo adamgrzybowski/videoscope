@@ -78,7 +78,7 @@ node skills/videoscope/scripts/videoscope.mjs wait <session> [--timeout SECONDS]
 node skills/videoscope/scripts/videoscope.mjs stop <session>
 ```
 
-Sessions live in `$TMPDIR/videoscope/<session>` (override with `VIDEOSCOPE_HOME`). The server exits after the review is finished, cancelled, or left idle for 6 hours. Each `wait` call prints the next part of the review that has not been printed yet.
+Sessions live in `$TMPDIR/videoscope-<uid>/<session>`, readable only by you (override with `VIDEOSCOPE_HOME`). Sessions older than 7 days are deleted on the next `start`. The server exits after the review is finished, cancelled, stopped, or has had no requests from an open page for 6 hours. Each `wait` call prints the next part of the review that has not been printed yet.
 
 ## Security
 
