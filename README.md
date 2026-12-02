@@ -80,8 +80,11 @@ node skills/videoscope/scripts/videoscope.mjs stop <session>
 
 Sessions live in `$TMPDIR/videoscope-<uid>/<session>`, readable only by you (override with `VIDEOSCOPE_HOME`). Sessions older than 7 days are deleted on the next `start`. The server exits after the review is finished, cancelled, stopped, or has had no requests from an open page for 6 hours. Each `wait` call prints the next part of the review that has not been printed yet.
 
-## Security
+## Privacy and security
 
+- Everything runs on your machine. Videoscope makes no outbound network requests, has no telemetry, and has no dependencies beyond Node.js built-ins and your local ffmpeg.
+- The review UI is a single self-contained page and loads nothing from the internet.
+- The video, extracted frames and comments stay in the session directory (`$TMPDIR/videoscope` or `VIDEOSCOPE_HOME`). The only thing that leaves it is the review text and PNG paths your agent reads, so they go wherever your agent sends its context.
 - The server binds to 127.0.0.1 by default and is reachable only from your machine.
 - Every review URL contains a random token. Requests without it get a 404, so other web pages and other local users cannot read the video or send comments to your agent.
 - The server also rejects requests with a foreign `Host` or `Origin` header and POSTs that are not JSON, which blocks DNS rebinding and cross-site form posts.
