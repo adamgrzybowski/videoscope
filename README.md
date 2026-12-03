@@ -1,19 +1,10 @@
 # Videoscope
 
-An agent skill for frame-accurate video review. Hand your agent a screen recording, review it frame by frame in a local web UI, comment on exact frames or ranges, and send the review back. The agent gets your comments plus full-resolution PNGs of the marked frames and their neighbours.
+Your agent can't watch a screen recording. It can pull frames out of it, but which ones? "The button flickers somewhere around second 3" ends with the agent grabbing a dozen frames, guessing, and fixing the wrong thing.
 
-Useful when a bug is visible on only a few frames and "around second 3" is not precise enough.
+Videoscope lets you point instead. The agent opens the recording in a review page on your machine. You step to the exact frames where it breaks, circle the problem, write a comment and hit Send. The agent gets your comment plus full-resolution PNGs of those frames and the ones around them.
 
 ![Marking a 3-frame glitch in Videoscope](docs/demo.gif)
-
-## Features
-
-- Exact frame stepping (frames are decoded by ffmpeg, not by browser seeking), including variable frame rate recordings
-- Playback forwards and backwards, a frame-by-frame filmstrip timeline with comment markers, 100% / 200% zoom
-- Comments on a single frame or a frame range, plus a general note
-- Rectangles, ellipses, arrows and freehand strokes drawn on the frame, sent to the agent as annotated PNGs
-- Output for the agent: Markdown with frame numbers, timestamps and PNG paths for each marked frame and the frames right before and after it
-- Any format ffmpeg can read. Codecs the browser cannot play get a playback proxy automatically.
 
 ## Requirements
 
