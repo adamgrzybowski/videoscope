@@ -32,15 +32,15 @@ Useful when a bug is visible on only a few frames and "around second 3" is not p
 **Claude Code** (plugin marketplace):
 
 ```
-/plugin install videoscope --marketplace adamgrzybowski/Videoscope
+/plugin install videoscope --marketplace adamgrzybowski/videoscope
 ```
 
-On older Claude Code versions, run `/plugin marketplace add adamgrzybowski/Videoscope` first, then `/plugin install videoscope@videoscope`.
+On older Claude Code versions, run `/plugin marketplace add adamgrzybowski/videoscope` first, then `/plugin install videoscope@videoscope`.
 
 **Other agents** (Codex, Cursor, and others that read `SKILL.md` skills):
 
 ```bash
-npx skills add adamgrzybowski/Videoscope
+npx skills add adamgrzybowski/videoscope
 ```
 
 **Manually:** copy or symlink `skills/videoscope` into your agent's skills directory:
