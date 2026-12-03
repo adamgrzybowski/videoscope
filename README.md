@@ -4,7 +4,7 @@ An agent skill for frame-accurate video review. Hand your agent a screen recordi
 
 Useful when a bug is visible on only a few frames and "around second 3" is not precise enough.
 
-![Marking a 3-frame glitch in Videoscope](docs/demo.gif)
+https://github.com/user-attachments/assets/afd96033-3090-42be-bacd-35cd3ebe0fbb
 
 ## Features
 
